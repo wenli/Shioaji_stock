@@ -78,11 +78,12 @@
    * **動態徽章與 URL 路由**：Tab 按鈕即時顯示數量（如：清單 `50`、雷達 `24`、排除 `5`），並支援 URL Hash (`#wishlist`, `#radar`, `#excluded`, `#settings`) 與狀態持久化記憶。
 
 10. **🧪 多策略量化回測系統 (Multi-Strategy Backtester)**
-   * **多種交易策略支援**：支援在 Web 介面自由切換執行以下四大策略：
-     1. **SMC 策略 (Smart Money Concepts)**：利用日線判斷 BOS 與折溢價區，並在分K進行 Sweep、ChoCH 與 FVG / OB / OTE 限價單成交判定。
-     2. **EMA 均線黃金死亡交叉**：EMA 雙均線交叉順勢策略。
-     3. **Bollinger Bands 布林通道逆勢**：超買超賣之均值回歸策略。
-     4. **KD stochastic 隨機指標轉折**：低檔金叉買入、高檔死叉做空的指標策略。
+   * **多種交易策略支援**：支援在 Web 介面自由切換執行以下五大策略：
+     1. ⭐ **S+/A 級黃金高勝率共振策略 (High-Winrate Resonance)**：結合 60K EMA20 順勢排列 + Dealing Range 深度折價/SSL 流動性清掃 + 5K Galen Woods PA 反轉確認（TBF / Pinbar），支援計畫 A (`1:1.5 RR`) 與計畫 B (`1:2.0 RR`) 快速套用。
+     2. **SMC 策略 (Smart Money Concepts)**：利用日線判斷 BOS 與折溢價區，並在分K進行 Sweep、ChoCH 與 FVG / OB / OTE 限價單成交判定。
+     3. **EMA 均線黃金死亡交叉**：EMA 雙均線交叉順勢策略。
+     4. **Bollinger Bands 布林通道逆勢**：超買超賣之均值回歸策略。
+     5. **KD stochastic 隨機指標轉折**：低檔金叉買入、高檔死叉做空的指標策略。
    * **高階 SMC 進場與風控機制**：
      * 🏆 **`ob_pa_limit` 進場模式（推薦最佳獲利）**：當價格觸及 OB 且出現 Pinbar / 吞噬反轉確認後，掛限價單於 `OB Top`，不追高市價進場，維持極致 1:3 ~ 1:5 盈虧比。
      * 🛡️ **可調延後保本移損門檻 (`breakeven_rr: 2.0`)**：支援自訂保本移損 R 數（預設 2.0R 或直達 TP1），避免 1.0R 過早移損而在 OB 頂部二次回踩時被洗出場。
@@ -97,6 +98,7 @@
    * **特徵預算快取架構**：徹底告別傳統逐根迴圈檢查的低效事件驅動模式，先行將 5K/60K/日K 基礎技術特徵（EMA20、ATR(14)、Dealing Range 均衡折溢價區間、Galen Woods PA 吞噬/Pinbar、Order Block 區間）向量化預算並載入記憶體。
    * **超高速模擬運算**：5 檔代表性個股 8 萬多根 K 棒快取載入僅耗時 **1.2 秒**，單次回測模擬只需 **70ms**。
    * **全參數網格極速掃描**：4,500 次跨週期與多因子組合網格回測在 **315 秒** 內完成（每秒 14.3 回測，效能提升超過 **100 倍**），實證淬鍊出台股高勝率黃金組合。
+   * **Web 自選股極速批次掃描排行榜**：回測頁面頂部內建「⚡ 多股極速批次掃描」面板，透過 `/api/backtest/batch-scan` 一次掃描全自選股輸出勝率與報酬天梯榜，點擊任一標的即無縫帶入下方詳細回測。
 
 ---
 
@@ -337,6 +339,17 @@ c:\Intel\Shioaji_stock\
       * 每個 OB 觸及區塊內嵌 `[左側 POI | 右側突破]` 微型切換按鈕，點擊即時無縫切換進場價位與階梯風控膠囊。
       * 底部新增「戰略分析」按鈕，點擊以 Glassmorphism 彈窗 0 延遲渲染三維指標現況、雙軌風控對照矩陣與 Mermaid 決策流程圖，並提供「複製完整文字計畫」按鈕。
     * **Agent 技能規範升級**：將 [.agent/skills/ob-live-radar/SKILL.md](file:///c:/Intel/Shioaji_stock/.agent/skills/ob-live-radar/SKILL.md) 升級至 `v0.2.0`，正式整合 [.agent/rules/tw-stock-analysis.md](file:///c:/Intel/Shioaji_stock/.agent/rules/tw-stock-analysis.md) 台股分析標準。
+25. **⚡ 實裝 S+/A 級黃金高勝率共振回測與自選股極速批次掃描排行榜 (`backtest.html`)**：
+    * **核心高勝率策略實裝**：於 [app/backtester.py](file:///c:/Intel/Shioaji_stock/app/backtester.py) 與 [app/main.py](file:///c:/Intel/Shioaji_stock/app/main.py) 新增 `high_winrate_resonance` 策略，支援多重共振要素開關（60K EMA20 順勢、Dealing Range 折價/流動性掠奪、5K Galen Woods PA 反轉）與快速計畫套用（🏆 計畫 A 1:1.5 RR / 🚀 計畫 B 1:2.0 RR）。
+    * **極速批次掃描端點**：建立 `POST /api/backtest/batch-scan` 對接 [FastStockSimulator](file:///c:/Intel/Shioaji_stock/app/fast_stock_simulator.py)，於 [frontend/backtest.html](file:///c:/Intel/Shioaji_stock/frontend/backtest.html) 呈現全自選股勝率排行，支援點擊一鍵載入單股詳細回測。
+26. **📊 基本面與三大法人籌碼全面接入 TWSE / TPEX 官方真實數據 (`chip_fundamental_fetcher.py`)**：
+    * **移除模擬假資料**：徹底刪除靜態寫死範例與 5 日 K 棒推估演算法，全面改接 **TWSE (`BWIBBU_ALL`、`t187ap05_L`、`T86`)** 與 **TPEX (`peratio_analysis`、`mopsfin_t187ap05_O`、`dailyTrade`)** 全市場批次公開 API，並輔以 `yfinance` 備援（0 費用、0 AI Token）。
+    * **客觀量化標籤與 `N/A` 防造假**：動態依據真實月營收 YoY（附資料年月）、本益比與殖利率產生量化標籤；ETF（如 `0050`）或無財報數據嚴格顯示 `N/A`。
+    * **非阻塞快取、手動刷新與盤後排程**：首頁直接讀 SQLite 快取不卡畫面，快取過期（>12h）自動背景批次更新；新增 `POST /api/chips-fundamentals/refresh` 手動刷新按鈕與平日 `15:30` 盤後自動排程（[scheduler_manager.py](file:///c:/Intel/Shioaji_stock/scheduler_manager.py)）。
+27. **📈 多週期 K 線圖表視覺與縮放體驗升級 (`frontend/chart.html`)**：
+    * **自適應預設聚焦縮放**：取代 `fitContent()` 塞爆 1000 根 K 棒，改為 5M/15M/60M 預設聚焦最近 **100 根**、日 K 聚焦最近 **120 根**，右側保留 8 根留白緩衝，並於每格右上角新增「重置視角」按鈕。
+    * **台股紅綠彩色 OHLCV 浮動列**：依相較前一根收盤價動態著色（紅漲綠跌），補齊漲跌點數與漲跌幅 %、等寬數字對齊 (`tabular-nums`) 防抖動，且游標移出自動還原最新 K 棒數據。
+    * **畫布細節與圖示修復**：座標軸字體提升至 `11px`、格線與虛線十字游標優化、主圖價格軸上下安全邊距防撞浮動列/成交量，並修復 `15M` 破圖圖示與重複的 `showToast` 函式。
 
 ---
 
