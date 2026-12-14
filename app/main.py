@@ -1059,8 +1059,18 @@ def get_multi_kbars(code: str, limit: int = 1000, anchor_time: str = None):
                 
             result[tf] = [dict(row) for row in rows]
             
-        # 計算各週期的標準 SMC Order Blocks (與 OB 雷達和策略回測 100% 完全一致)
+        # 計算各週期的標準 SMC Order Blocks 與進場/停損/停利雙軌交易計畫
         obs_result = {}
+        trade_setups = {}
+        ob_status_for_hw = {}
+        latest_price = None
+
+        for tf in ["5k", "15k", "60k", "1d"]:
+            bars = result.get(tf, [])
+            if bars:
+                latest_price = float(bars[-1]["close"])
+                break
+
         for tf in timeframes:
             kbars = result.get(tf, [])
             if len(kbars) >= 10:
@@ -1068,18 +1078,69 @@ def get_multi_kbars(code: str, limit: int = 1000, anchor_time: str = None):
                 if 'time' in df_tf.columns and 'ts' not in df_tf.columns:
                     df_tf['ts'] = df_tf['time']
                 ob_data = smc_detector.detect_order_blocks(df_tf, timeframe=tf)
+                bull_ob = ob_data.get("bullish_ob")
+                bear_ob = ob_data.get("bearish_ob")
                 obs_result[tf] = {
-                    "bullish": ob_data.get("bullish_ob"),
-                    "bearish": ob_data.get("bearish_ob")
+                    "bullish": bull_ob,
+                    "bearish": bear_ob
                 }
+
+                tf_close = float(kbars[-1]["close"])
+                bull_touch = bool(bull_ob and bull_ob["bottom"] <= tf_close <= bull_ob["top"])
+                bear_touch = bool(bear_ob and bear_ob["bottom"] <= tf_close <= bear_ob["top"])
+
+                ob_status_for_hw[tf] = {
+                    "bullish": {**bull_ob, "is_touching": bull_touch} if bull_ob else None,
+                    "bearish": {**bear_ob, "is_touching": bear_touch} if bear_ob else None,
+                }
+
+                # 挑選本週期主要 OB：觸及優先 > 多頭優先（或距離現價較近）
+                chosen_type = None
+                chosen_ob = None
+                if bull_touch:
+                    chosen_type, chosen_ob = "BULLISH", bull_ob
+                elif bear_touch:
+                    chosen_type, chosen_ob = "BEARISH", bear_ob
+                elif bull_ob and bear_ob:
+                    bull_mid = (bull_ob["top"] + bull_ob["bottom"]) / 2.0
+                    bear_mid = (bear_ob["top"] + bear_ob["bottom"]) / 2.0
+                    if abs(tf_close - bull_mid) <= abs(tf_close - bear_mid) * 1.2:
+                        chosen_type, chosen_ob = "BULLISH", bull_ob
+                    else:
+                        chosen_type, chosen_ob = "BEARISH", bear_ob
+                elif bull_ob:
+                    chosen_type, chosen_ob = "BULLISH", bull_ob
+                elif bear_ob:
+                    chosen_type, chosen_ob = "BEARISH", bear_ob
+
+                if chosen_ob and chosen_type:
+                    setup = smc_detector.calculate_trade_setup(
+                        chosen_type, chosen_ob["top"], chosen_ob["bottom"]
+                    )
+                    if setup:
+                        setup["ob_type"] = chosen_type
+                        setup["is_touching"] = bull_touch if chosen_type == "BULLISH" else bear_touch
+                        trade_setups[tf] = setup
+                    else:
+                        trade_setups[tf] = None
+                else:
+                    trade_setups[tf] = None
             else:
                 obs_result[tf] = {"bullish": None, "bearish": None}
+                trade_setups[tf] = None
+
+        # 計算 S+/A 級高勝率共振計畫
+        high_winrate_setup = smc_detector.calculate_high_winrate_confluence(
+            conn, code, latest_price, ob_status_for_hw
+        )
             
         return {
             "success": True,
             "code": code,
             "data": result,
-            "obs": obs_result
+            "obs": obs_result,
+            "trade_setups": trade_setups,
+            "high_winrate_setup": high_winrate_setup
         }
     except Exception as e:
         logger.error(f"Failed to query multi kbars for {code} with anchor_time={anchor_time}: {e}")

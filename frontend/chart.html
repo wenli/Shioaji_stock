@@ -164,6 +164,30 @@
             user-select: none;
         }
 
+        .entry-plan-select {
+            background: rgba(15, 20, 30, 0.9);
+            color: var(--text-primary);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 5px;
+            padding: 0 0.45rem;
+            height: 22px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+
+        .entry-plan-select:hover, .entry-plan-select:focus {
+            border-color: var(--neon-blue);
+        }
+
+        .entry-plan-select option {
+            background: #131722;
+            color: #f1f5f9;
+        }
+
         /* Toggle Switch Custom */
         .switch {
             position: relative;
@@ -494,6 +518,20 @@
                     <i class="fa-solid fa-rotate"></i>
                     <span>立即更新</span>
                 </button>
+                <div class="smc-control-container" title="切換顯示各週期進場 / 停損 / 停利水平價位線">
+                    <span class="smc-label">
+                        <i class="fa-solid fa-crosshairs" style="color: #fbbf24; margin-right: 4px;"></i>入場點位
+                    </span>
+                    <label class="switch">
+                        <input type="checkbox" id="entry-lines-toggle" checked>
+                        <span class="slider"></span>
+                    </label>
+                    <select id="entry-plan-mode" class="entry-plan-select" title="選擇要繪製的交易劇本">
+                        <option value="left" selected>左側 POI</option>
+                        <option value="right">右側突破</option>
+                        <option value="resonance">共振計畫</option>
+                    </select>
+                </div>
                 <div class="smc-control-container">
                     <span class="smc-label">
                         <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--neon-blue); margin-right: 4px;"></i>SMC
@@ -591,7 +629,12 @@
         const chartKeys = ['5k', '15k', '60k', '1d'];
 
         let showSMC = true;
+        let showEntryLines = true;
+        let entryPlanMode = 'left'; // 'left' | 'right' | 'resonance'
         const smcSeriesList = { '5k': [], '15k': [], '60k': [], '1d': [] };
+        const entryPriceLines = { '5k': [], '15k': [], '60k': [], '1d': [] };
+        let backendTradeSetups = { '5k': null, '15k': null, '60k': null, '1d': null };
+        let backendHighWinrate = null;
         const currentKbarsData = { '5k': [], '15k': [], '60k': [], '1d': [] };
         const currentVolumesData = { '5k': [], '15k': [], '60k': [], '1d': [] };
         const barIndexByTime = { '5k': new Map(), '15k': new Map(), '60k': new Map(), '1d': new Map() };
@@ -1261,6 +1304,82 @@
             });
         }
 
+        // Clear entry/SL/TP PriceLines for a given chart
+        function clearEntryPriceLines(key) {
+            const series = candleSeriesList[key];
+            const lines = entryPriceLines[key] || [];
+            if (series && lines.length > 0) {
+                lines.forEach(pl => {
+                    try {
+                        series.removePriceLine(pl);
+                    } catch (e) {}
+                });
+            }
+            entryPriceLines[key] = [];
+        }
+
+        // Draw Entry / SL / TP1 / TP2 PriceLines on the chart
+        function drawEntryPriceLines(key) {
+            clearEntryPriceLines(key);
+
+            // Do not overlay live entry lines in backtest review mode or when toggled off
+            if (!showEntryLines || isReviewMode) return;
+
+            const series = candleSeriesList[key];
+            if (!series) return;
+
+            const addLine = (price, color, lineStyle, lineWidth, title) => {
+                if (price === null || price === undefined || isNaN(price) || price <= 0) return;
+                const pl = series.createPriceLine({
+                    price: Number(price),
+                    color: color,
+                    lineWidth: lineWidth,
+                    lineStyle: lineStyle,
+                    axisLabelVisible: true,
+                    title: title,
+                });
+                entryPriceLines[key].push(pl);
+            };
+
+            if (entryPlanMode === 'resonance') {
+                const hw = backendHighWinrate;
+                const plan = hw && hw.trade_plan;
+                if (!plan) return;
+                const gradePrefix = hw.grade && hw.grade !== 'NONE' ? `[${hw.grade}] ` : '';
+                addLine(plan.entry_price, '#ffd700', LightweightCharts.LineStyle.Solid, 2, `${gradePrefix}共振進場`);
+                addLine(plan.stop_loss, '#ff3366', LightweightCharts.LineStyle.Dashed, 1, `SL (-${plan.risk_pct || 0}%)`);
+                addLine(plan.tp_1_5, '#fbbf24', LightweightCharts.LineStyle.Dashed, 1, `TP1 1:1.5 (+${plan.tp_1_5_gain_pct || 0}%)`);
+                addLine(plan.tp_2_0, '#00e676', LightweightCharts.LineStyle.Dotted, 1, `TP2 1:2.0 (+${plan.tp_2_0_gain_pct || 0}%)`);
+                return;
+            }
+
+            const setup = backendTradeSetups[key];
+            if (!setup) return;
+
+            const dirTag = setup.direction === 'SHORT' ? '空' : '多';
+            if (entryPlanMode === 'right') {
+                const r = setup.right_side;
+                if (!r) return;
+                const trigLabel = setup.direction === 'SHORT' ? '右側跌破' : '右側突破';
+                addLine(r.trigger_price, '#00f2fe', LightweightCharts.LineStyle.Solid, 2, `${trigLabel}(${dirTag})`);
+                addLine(r.stop_loss, '#ff3366', LightweightCharts.LineStyle.Dashed, 1, `SL (-${r.risk_pct || 0}%)`);
+                addLine(r.tp1, '#fbbf24', LightweightCharts.LineStyle.Dashed, 1, `TP1 1:2 (+${r.tp1_gain_pct || 0}%)`);
+                addLine(r.tp2, '#00e676', LightweightCharts.LineStyle.Dotted, 1, `TP2 1:3 (+${r.tp2_gain_pct || 0}%)`);
+            } else {
+                // Default: Left-side POI limit entry
+                const l = setup.left_side;
+                if (!l) return;
+                addLine(l.entry_mid, '#00f2fe', LightweightCharts.LineStyle.Solid, 2, `左側進場(${dirTag})`);
+                addLine(l.stop_loss, '#ff3366', LightweightCharts.LineStyle.Dashed, 1, `SL (-${l.risk_pct || 0}%)`);
+                addLine(l.tp1, '#fbbf24', LightweightCharts.LineStyle.Dashed, 1, `TP1 1:2 (+${l.tp1_gain_pct || 0}%)`);
+                addLine(l.tp2, '#00e676', LightweightCharts.LineStyle.Dotted, 1, `TP2 1:3 (+${l.tp2_gain_pct || 0}%)`);
+            }
+        }
+
+        function redrawAllEntryPriceLines() {
+            chartKeys.forEach(key => drawEntryPriceLines(key));
+        }
+
         // Main lifecycle on window mount
         window.addEventListener('DOMContentLoaded', () => {
             // 解析 URL 取得 code
@@ -1298,6 +1417,26 @@
                             }
                         }
                     });
+                });
+            }
+
+            // 5. 監聽入場點位開關與劇本模式切換
+            const entryToggle = document.getElementById('entry-lines-toggle');
+            const planSelect = document.getElementById('entry-plan-mode');
+            if (entryToggle) {
+                entryToggle.addEventListener('change', (e) => {
+                    showEntryLines = e.target.checked;
+                    if (planSelect) planSelect.disabled = !showEntryLines;
+                    redrawAllEntryPriceLines();
+                });
+            }
+            if (planSelect) {
+                planSelect.addEventListener('change', (e) => {
+                    entryPlanMode = e.target.value;
+                    if (entryPlanMode === 'resonance' && (!backendHighWinrate || !backendHighWinrate.trade_plan)) {
+                        showToast("此標的目前尚未觸發 S+/A 級高勝率共振條件", 'error');
+                    }
+                    redrawAllEntryPriceLines();
                 });
             }
         });
@@ -1483,6 +1622,8 @@
                 if (resData.success) {
                     const data = resData.data;
                     backendOBs = resData.obs || {};
+                    backendTradeSetups = resData.trade_setups || {};
+                    backendHighWinrate = resData.high_winrate_setup || null;
                     
                     chartKeys.forEach(key => {
                         const kbars = data[key] || [];
@@ -1533,9 +1674,11 @@
                         if (isReviewMode) {
                             // In Review Mode: render trade indicators and historical SMC zones on all panels
                             drawTradeSetup(key, formattedCandles);
+                            clearEntryPriceLines(key);
                         } else {
-                            // Normal Mode: render standard SMC overlays
+                            // Normal Mode: render standard SMC overlays & Entry/SL/TP PriceLines
                             drawSMCIndicators(key, formattedCandles);
+                            drawEntryPriceLines(key);
                         }
                         
                         if (charts[key]) {
