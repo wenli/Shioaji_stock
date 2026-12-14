@@ -1507,6 +1507,9 @@
                                 <i class="fa-solid fa-list-ul"></i> 全部觸及 <span id="radar-all-touch-count" style="opacity: 0.85;">(0)</span>
                             </button>
                         </div>
+                        <button type="button" id="refresh-chips-fund-btn" class="radar-filter-btn" onclick="refreshChipsFundamentals()" title="從 TWSE/TPEX 官方 API 重新抓取最新基本面與三大法人籌碼">
+                            <i class="fa-solid fa-arrows-rotate"></i> 更新籌碼/基本面
+                        </button>
                         <span id="radar-count-badge" class="sync-badge" style="color: var(--neon-blue); border-color: rgba(0, 242, 254, 0.3); font-weight: 600;">
                             <i class="fa-solid fa-radar fa-spin" style="margin-right: 4px;"></i>偵測中...
                         </span>
@@ -2815,6 +2818,25 @@
 
                 const chips = data.chips || {};
                 const fund = data.fundamentals || {};
+                const fNetStr = (chips.foreign_net_5d !== null && chips.foreign_net_5d !== undefined)
+                    ? `${chips.foreign_net_5d > 0 ? '+' : ''}${Number(chips.foreign_net_5d).toLocaleString()} 張`
+                    : 'N/A';
+                const tNetStr = (chips.trust_net_5d !== null && chips.trust_net_5d !== undefined)
+                    ? `${chips.trust_net_5d > 0 ? '+' : ''}${Number(chips.trust_net_5d).toLocaleString()} 張`
+                    : 'N/A';
+                const chipsDateTag = chips.chips_date ? ` (${chips.chips_date})` : '';
+
+                const revYoyStr = (fund.revenue_yoy !== null && fund.revenue_yoy !== undefined)
+                    ? `${fund.revenue_yoy > 0 ? '+' : ''}${Number(fund.revenue_yoy).toFixed(2)}%`
+                    : 'N/A';
+                const peStr = (fund.pe_ratio !== null && fund.pe_ratio !== undefined)
+                    ? `${Number(fund.pe_ratio).toFixed(2)}x`
+                    : 'N/A';
+                const dyStr = (fund.dividend_yield !== null && fund.dividend_yield !== undefined)
+                    ? ` • 殖利率: <b>${Number(fund.dividend_yield).toFixed(2)}%</b>`
+                    : '';
+                const revMonthTag = fund.revenue_month ? ` (${fund.revenue_month})` : '';
+
                 const triGrid = document.getElementById('modal-tri-factor-grid');
                 triGrid.innerHTML = `
                     <div class="tri-factor-card">
@@ -2823,14 +2845,14 @@
                         <div style="font-size: 0.78rem; color: var(--text-secondary);">價格落入關鍵需求區，具備結構支撐。</div>
                     </div>
                     <div class="tri-factor-card">
-                        <div class="tri-factor-title"><i class="fa-solid fa-coins"></i> 法人外資籌碼</div>
-                        <div style="font-size: 0.95rem; font-weight: 700; color: #ffb703;">${chips.chip_tag || '法人中性'}</div>
-                        <div style="font-size: 0.78rem; color: var(--text-secondary);">外資近 5 日買賣超: <b>${(chips.foreign_net_5d || 0).toLocaleString()}</b> 張</div>
+                        <div class="tri-factor-title"><i class="fa-solid fa-coins"></i> 法人外資籌碼${chipsDateTag}</div>
+                        <div style="font-size: 0.95rem; font-weight: 700; color: #ffb703;">${chips.chip_tag || '📊 無籌碼數據'}</div>
+                        <div style="font-size: 0.78rem; color: var(--text-secondary);">外資 5 日: <b>${fNetStr}</b> • 投信 5 日: <b>${tNetStr}</b></div>
                     </div>
                     <div class="tri-factor-card">
-                        <div class="tri-factor-title"><i class="fa-solid fa-gem"></i> 基本面與催化劑</div>
-                        <div style="font-size: 0.95rem; font-weight: 700; color: #38bdf8;">${fund.fund_tag || '穩健'}</div>
-                        <div style="font-size: 0.78rem; color: var(--text-secondary);">營收 YoY: <b>${fund.revenue_yoy > 0 ? '+' : ''}${fund.revenue_yoy}%</b> • 本益比: <b>${fund.pe_ratio}x</b></div>
+                        <div class="tri-factor-title"><i class="fa-solid fa-gem"></i> 基本面與估值${revMonthTag}</div>
+                        <div style="font-size: 0.95rem; font-weight: 700; color: #38bdf8;">${fund.fund_tag || '📊 無財報數據'}</div>
+                        <div style="font-size: 0.78rem; color: var(--text-secondary);">營收 YoY: <b>${revYoyStr}</b> • 本益比: <b>${peStr}</b>${dyStr}</div>
                     </div>
                 `;
 
@@ -2906,6 +2928,33 @@
             }
             const modal = document.getElementById('analysis-report-modal');
             if (modal) modal.classList.remove('active');
+        }
+
+        async function refreshChipsFundamentals() {
+            const btn = document.getElementById('refresh-chips-fund-btn');
+            const origHTML = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 更新中...';
+            }
+            try {
+                const res = await fetch('/api/chips-fundamentals/refresh', { method: 'POST' });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.detail || '更新失敗');
+                }
+                showToast(data.message || '籌碼與基本面更新完成！', 'success');
+                if (typeof fetchWishlist === 'function') fetchWishlist();
+                if (typeof fetchObRadar === 'function') fetchObRadar();
+            } catch (err) {
+                console.error(err);
+                showToast(err.message || '更新籌碼與基本面失敗', 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHTML;
+                }
+            }
         }
 
         function copyAnalysisReport() {
