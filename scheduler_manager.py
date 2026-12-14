@@ -40,6 +40,16 @@ def sync_all_wish_stocks(api):
             
     logger.info("All stocks sync job finished.")
 
+def refresh_chips_and_fundamentals_job():
+    """Scheduled post-market job to refresh real TWSE/TPEX institutional chips & fundamentals."""
+    logger.info("Starting scheduled TWSE/TPEX chips & fundamentals refresh...")
+    try:
+        from app import chip_fundamental_fetcher
+        res = chip_fundamental_fetcher.refresh_all_chips_fundamentals()
+        logger.info(f"Scheduled chips/fundamentals refresh result: {res.get('message')}")
+    except Exception as e:
+        logger.error(f"Error in scheduled chips/fundamentals refresh: {e}")
+
 def start_scheduler(api):
     """Starts the APScheduler with daily cron job for Taiwan stock market."""
     if scheduler.running:
@@ -60,9 +70,20 @@ def start_scheduler(api):
             id="sync_stock_wish_list_job",
             replace_existing=True
         )
+
+        # Schedule daily chips & fundamentals refresh at 15:30 Mon-Fri (after TWSE 15:00 T86 release)
+        scheduler.add_job(
+            refresh_chips_and_fundamentals_job,
+            'cron',
+            day_of_week='mon-fri',
+            hour=15,
+            minute=30,
+            id="refresh_chips_fundamentals_job",
+            replace_existing=True
+        )
         
         scheduler.start()
-        logger.info("Scheduler started successfully. Cron set to Mon-Fri 13:40.")
+        logger.info("Scheduler started successfully. Cron set to Mon-Fri 13:40 (Kbars) & 15:30 (Chips/Fundamentals).")
     except Exception as e:
         logger.error(f"Failed to start scheduler: {e}")
 

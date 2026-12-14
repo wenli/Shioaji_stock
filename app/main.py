@@ -437,8 +437,11 @@ def get_wishlist():
                 "chips": chips_fund,
                 "chip_tag": chips_fund.get("chip_tag", ""),
                 "fund_tag": chips_fund.get("fund_tag", ""),
-                "revenue_yoy": chips_fund.get("revenue_yoy", 0.0),
-                "pe_ratio": chips_fund.get("pe_ratio", 0.0),
+                "revenue_yoy": chips_fund.get("revenue_yoy"),
+                "pe_ratio": chips_fund.get("pe_ratio"),
+                "dividend_yield": chips_fund.get("dividend_yield"),
+                "revenue_month": chips_fund.get("revenue_month"),
+                "chips_date": chips_fund.get("chips_date"),
                 "high_winrate_setup": high_winrate_setup
             })
     finally:
@@ -543,6 +546,22 @@ def get_stock_analysis_report(code: str):
     R --> TP1
     TP1 --> TP2["波段滿足 TP2: {left_setup.get('tp2', 0):.2f}<br/>(波段獲利全出)"]"""
 
+    f_net_val = chips.get("foreign_net_5d")
+    t_net_val = chips.get("trust_net_5d")
+    rev_yoy_val = chips.get("revenue_yoy")
+    pe_val = chips.get("pe_ratio")
+    dy_val = chips.get("dividend_yield")
+    rev_month = chips.get("revenue_month")
+    chips_date = chips.get("chips_date")
+
+    f_net_str = f"{f_net_val:+,} 張" if f_net_val is not None else "N/A"
+    t_net_str = f"{t_net_val:+,} 張" if t_net_val is not None else "N/A"
+    rev_yoy_str = f"{rev_yoy_val:+.2f}%" if rev_yoy_val is not None else "N/A"
+    rev_month_label = f" ({rev_month} 月營收)" if rev_month else ""
+    pe_str = f"{pe_val:.2f} 倍" if pe_val is not None else "N/A"
+    dy_str = f"{dy_val:.2f}%" if dy_val is not None else "N/A"
+    chips_date_label = f" (截至 {chips_date})" if chips_date else ""
+
     markdown_report = f"""# {code} {name} 複合式波段交易計畫
 
 > **分析規範依據**：遵照 `tw-stock-analysis.md` 三維複合標準（SMC 結構 ＋ 法人籌碼 ＋ 基本面營收），結合雙軌進場執行計畫。
@@ -551,8 +570,8 @@ def get_stock_analysis_report(code: str):
 
 ### 一、 三維複合分析現況
 * **SMC 價格結構**：{tf_str} 關鍵 {'多頭' if ob_direction == 'BULLISH' else '空頭'} Order Block 觸及中。結構區間落於 **{active_ob.get('bottom', 0):.2f} ~ {active_ob.get('top', 0):.2f} 元**，目前價格處於關鍵折價反應區。
-* **法人籌碼動態**：{chips.get('chip_tag', '法人中性')}，外資近 5 日買賣超 **{chips.get('foreign_net_5d', 0):,} 張**，投信近 5 日買賣超 **{chips.get('trust_net_5d', 0):,} 張**。
-* **基本面與催化劑**：{chips.get('fund_tag', '穩健')}，最新營收 YoY **{chips.get('revenue_yoy', 0.0):+.1f}%**，本益比估約 **{chips.get('pe_ratio', 0.0):.1f} 倍**，下檔具備堅實基本面防守。
+* **法人籌碼動態**：{chips.get('chip_tag', '📊 無籌碼數據')}{chips_date_label}，外資近 5 日買賣超 **{f_net_str}**，投信近 5 日買賣超 **{t_net_str}**。
+* **基本面與估值**：{chips.get('fund_tag', '📊 無財報數據')}{rev_month_label}，營收 YoY **{rev_yoy_str}**，本益比 **{pe_str}**，殖利率 **{dy_str}**。
 
 ---
 
@@ -588,14 +607,26 @@ def get_stock_analysis_report(code: str):
         "ob_direction": ob_direction,
         "chips": chips,
         "fundamentals": {
-            "revenue_yoy": chips.get("revenue_yoy", 0.0),
-            "pe_ratio": chips.get("pe_ratio", 0.0),
-            "fund_tag": chips.get("fund_tag", "")
+            "revenue_yoy": rev_yoy_val,
+            "pe_ratio": pe_val,
+            "dividend_yield": dy_val,
+            "pb_ratio": chips.get("pb_ratio"),
+            "revenue_month": rev_month,
+            "fund_tag": chips.get("fund_tag", ""),
+            "data_source": chips.get("data_source")
         },
         "dual_setup": dual_setup,
         "mermaid_chart": mermaid_code,
         "markdown_report": markdown_report
     }
+
+@app.post("/api/chips-fundamentals/refresh")
+def refresh_chips_fundamentals_endpoint():
+    """Manually refreshes real TWSE/TPEX fundamentals and institutional chips for all wishlist stocks."""
+    result = chip_fundamental_fetcher.refresh_all_chips_fundamentals()
+    if not result.get("success"):
+        raise HTTPException(status_code=409 if "執行中" in result.get("message", "") else 500, detail=result.get("message", "更新失敗"))
+    return result
 
 @app.post("/api/wishlist")
 def add_stock(req: WishlistRequest, background_tasks: BackgroundTasks):
