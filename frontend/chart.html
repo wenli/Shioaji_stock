@@ -265,14 +265,14 @@
             pointer-events: none;
             display: flex;
             align-items: center;
-            gap: 0.5rem;
-            background: rgba(15, 20, 30, 0.72);
+            gap: 0.55rem;
+            background: rgba(15, 20, 30, 0.78);
             backdrop-filter: blur(8px);
-            padding: 3px 8px;
+            padding: 3px 9px;
             border-radius: 5px;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-            max-width: calc(100% - 100px);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+            max-width: calc(100% - 128px);
             overflow: hidden;
             white-space: nowrap;
         }
@@ -288,12 +288,42 @@
         }
 
         .price-lbl-info {
-            font-size: 0.74rem;
+            font-size: 0.75rem;
             color: var(--text-secondary);
             font-family: 'Outfit', 'Noto Sans TC', sans-serif;
+            font-variant-numeric: tabular-nums;
             letter-spacing: 0.1px;
             overflow: hidden;
             text-overflow: ellipsis;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.42rem;
+        }
+
+        .ohlc-key {
+            color: #94a3b8;
+            font-weight: 500;
+            margin-right: 1px;
+        }
+
+        .ohlc-up {
+            color: #ff4d79;
+            font-weight: 600;
+        }
+
+        .ohlc-down {
+            color: #00e676;
+            font-weight: 600;
+        }
+
+        .ohlc-flat {
+            color: #cbd5e1;
+            font-weight: 600;
+        }
+
+        .ohlc-vol {
+            color: #94a3b8;
+            font-weight: 500;
         }
 
         /* Chart Control Buttons (Maximize) */
@@ -488,6 +518,9 @@
                     <span id="price-lbl-5k" class="price-lbl-info">--</span>
                 </div>
                 <div class="chart-control-buttons">
+                    <button class="chart-action-btn" title="重置視角（回到最新 K 棒）" onclick="resetChartView('5k')">
+                        <i class="fa-solid fa-compress-arrows-alt"></i>
+                    </button>
                     <button id="btn-max-5k" class="chart-action-btn btn-max" title="單圖放大/還原" onclick="toggleMaximize('5k')">
                         <i class="fa-solid fa-expand"></i>
                     </button>
@@ -497,10 +530,13 @@
             <!-- 15K Chart -->
             <div id="chart-card-15k" class="chart-card-mini">
                 <div class="chart-floating-overlay">
-                    <span class="chart-floating-title"><i class="fa-solid fa-rabbit" style="color: var(--neon-purple); margin-right: 4px;"></i>15M</span>
+                    <span class="chart-floating-title"><i class="fa-solid fa-gauge-high" style="color: var(--neon-purple); margin-right: 4px;"></i>15M</span>
                     <span id="price-lbl-15k" class="price-lbl-info">--</span>
                 </div>
                 <div class="chart-control-buttons">
+                    <button class="chart-action-btn" title="重置視角（回到最新 K 棒）" onclick="resetChartView('15k')">
+                        <i class="fa-solid fa-compress-arrows-alt"></i>
+                    </button>
                     <button id="btn-max-15k" class="chart-action-btn btn-max" title="單圖放大/還原" onclick="toggleMaximize('15k')">
                         <i class="fa-solid fa-expand"></i>
                     </button>
@@ -510,10 +546,13 @@
             <!-- 60K Chart -->
             <div id="chart-card-60k" class="chart-card-mini">
                 <div class="chart-floating-overlay">
-                    <span class="chart-floating-title"><i class="fa-solid fa-hourglass" style="color: var(--neon-red); margin-right: 4px;"></i>60M</span>
+                    <span class="chart-floating-title"><i class="fa-solid fa-hourglass-half" style="color: var(--neon-red); margin-right: 4px;"></i>60M</span>
                     <span id="price-lbl-60k" class="price-lbl-info">--</span>
                 </div>
                 <div class="chart-control-buttons">
+                    <button class="chart-action-btn" title="重置視角（回到最新 K 棒）" onclick="resetChartView('60k')">
+                        <i class="fa-solid fa-compress-arrows-alt"></i>
+                    </button>
                     <button id="btn-max-60k" class="chart-action-btn btn-max" title="單圖放大/還原" onclick="toggleMaximize('60k')">
                         <i class="fa-solid fa-expand"></i>
                     </button>
@@ -523,10 +562,13 @@
             <!-- 1D Chart -->
             <div id="chart-card-1d" class="chart-card-mini">
                 <div class="chart-floating-overlay">
-                    <span class="chart-floating-title"><i class="fa-solid fa-calendar" style="color: var(--neon-green); margin-right: 4px;"></i>日K</span>
+                    <span class="chart-floating-title"><i class="fa-solid fa-calendar-days" style="color: var(--neon-green); margin-right: 4px;"></i>日K</span>
                     <span id="price-lbl-1d" class="price-lbl-info">--</span>
                 </div>
                 <div class="chart-control-buttons">
+                    <button class="chart-action-btn" title="重置視角（回到最新 K 棒）" onclick="resetChartView('1d')">
+                        <i class="fa-solid fa-compress-arrows-alt"></i>
+                    </button>
                     <button id="btn-max-1d" class="chart-action-btn btn-max" title="單圖放大/還原" onclick="toggleMaximize('1d')">
                         <i class="fa-solid fa-expand"></i>
                     </button>
@@ -551,6 +593,75 @@
         let showSMC = true;
         const smcSeriesList = { '5k': [], '15k': [], '60k': [], '1d': [] };
         const currentKbarsData = { '5k': [], '15k': [], '60k': [], '1d': [] };
+        const currentVolumesData = { '5k': [], '15k': [], '60k': [], '1d': [] };
+        const barIndexByTime = { '5k': new Map(), '15k': new Map(), '60k': new Map(), '1d': new Map() };
+
+        const DEFAULT_VISIBLE_BARS = { '5k': 100, '15k': 100, '60k': 100, '1d': 120 };
+        const RIGHT_OFFSET_BARS = 8;
+
+        // Format colored OHLCV legend HTML (Taiwan market: Red Up / Green Down)
+        function formatOhlcvHtml(candle, volume, prevClose) {
+            if (!candle) return '--';
+            const open = candle.open;
+            const high = candle.high;
+            const low = candle.low;
+            const close = candle.close;
+            const refClose = (prevClose !== null && prevClose !== undefined && prevClose > 0) ? prevClose : open;
+            const diff = close - refClose;
+            const diffPct = refClose > 0 ? (diff / refClose) * 100 : 0;
+
+            let colorCls = 'ohlc-flat';
+            if (diff > 0.0001) colorCls = 'ohlc-up';
+            else if (diff < -0.0001) colorCls = 'ohlc-down';
+
+            const sign = diff > 0.0001 ? '+' : '';
+            const volStr = (volume !== null && volume !== undefined) ? Math.floor(volume).toLocaleString('zh-TW') : '--';
+
+            return `
+                <span><span class="ohlc-key">開</span><span class="${colorCls}">${open.toFixed(2)}</span></span>
+                <span><span class="ohlc-key">高</span><span class="${colorCls}">${high.toFixed(2)}</span></span>
+                <span><span class="ohlc-key">低</span><span class="${colorCls}">${low.toFixed(2)}</span></span>
+                <span><span class="ohlc-key">收</span><span class="${colorCls}">${close.toFixed(2)}</span></span>
+                <span class="${colorCls}">${sign}${diff.toFixed(2)} (${sign}${diffPct.toFixed(2)}%)</span>
+                <span class="ohlc-vol"><span class="ohlc-key">量</span>${volStr}</span>
+            `;
+        }
+
+        // Update floating OHLCV label to the latest bar
+        function updateLatestOhlcvLabel(key) {
+            const priceLbl = document.getElementById(`price-lbl-${key}`);
+            if (!priceLbl) return;
+            const kbars = currentKbarsData[key] || [];
+            const vols = currentVolumesData[key] || [];
+            if (kbars.length === 0) {
+                priceLbl.textContent = '無歷史 K 線資料';
+                return;
+            }
+            const lastIdx = kbars.length - 1;
+            const lastCandle = kbars[lastIdx];
+            const lastVol = vols[lastIdx] ? vols[lastIdx].value : null;
+            const prevClose = lastIdx > 0 ? kbars[lastIdx - 1].close : lastCandle.open;
+            priceLbl.innerHTML = formatOhlcvHtml(lastCandle, lastVol, prevClose);
+        }
+
+        // Reset chart viewport to focus on the latest N bars with right-side breathing room
+        function resetChartView(key) {
+            const chart = charts[key];
+            const kbars = currentKbarsData[key] || [];
+            if (!chart || kbars.length === 0) return;
+
+            const total = kbars.length;
+            const visibleCount = DEFAULT_VISIBLE_BARS[key] || 100;
+            const fromIdx = Math.max(-2, total - visibleCount);
+            const toIdx = total - 1 + RIGHT_OFFSET_BARS;
+
+            try {
+                chart.timeScale().setVisibleLogicalRange({ from: fromIdx, to: toIdx });
+                chart.priceScale('right').applyOptions({ autoScale: true });
+            } catch (err) {
+                console.error(`resetChartView failed for ${key}:`, err);
+            }
+        }
 
         // Parse URL params for backtest review
         const urlParams = new URLSearchParams(window.location.search);
@@ -1150,19 +1261,6 @@
             });
         }
 
-        // Toast Helper
-        function showToast(message) {
-            const toast = document.getElementById('toast');
-            const messageContainer = document.getElementById('toast-message');
-
-            toast.className = 'toast toast-error active';
-            messageContainer.textContent = message;
-
-            setTimeout(() => {
-                toast.classList.remove('active');
-            }, 3000);
-        }
-
         // Main lifecycle on window mount
         window.addEventListener('DOMContentLoaded', () => {
             // 解析 URL 取得 code
@@ -1238,24 +1336,43 @@
                         height: container.clientHeight || 200,
                         layout: {
                             background: { type: 'solid', color: '#131722' },
-                            textColor: '#d1d4dc',
-                            fontSize: 10,
+                            textColor: '#cbd5e1',
+                            fontSize: 11,
                             fontFamily: 'Outfit, Noto Sans TC, sans-serif',
                         },
                         grid: {
-                            vertLines: { color: 'rgba(255, 255, 255, 0.02)' },
-                            horzLines: { color: 'rgba(255, 255, 255, 0.02)' },
+                            vertLines: { color: 'rgba(255, 255, 255, 0.04)' },
+                            horzLines: { color: 'rgba(255, 255, 255, 0.04)' },
                         },
                         crosshair: {
                             mode: LightweightCharts.CrosshairMode.Normal,
+                            vertLine: {
+                                color: 'rgba(148, 163, 184, 0.45)',
+                                width: 1,
+                                style: LightweightCharts.LineStyle.Dashed,
+                                labelBackgroundColor: '#242b3d',
+                            },
+                            horzLine: {
+                                color: 'rgba(148, 163, 184, 0.45)',
+                                width: 1,
+                                style: LightweightCharts.LineStyle.Dashed,
+                                labelBackgroundColor: '#242b3d',
+                            },
                         },
                         rightPriceScale: {
-                            borderColor: 'rgba(255, 255, 255, 0.05)',
+                            borderColor: 'rgba(255, 255, 255, 0.08)',
                             visible: true,
+                            scaleMargins: {
+                                top: 0.12,
+                                bottom: 0.22,
+                            },
                         },
                         timeScale: {
-                            borderColor: 'rgba(255, 255, 255, 0.05)',
+                            borderColor: 'rgba(255, 255, 255, 0.08)',
                             timeVisible: true,
+                            rightOffset: RIGHT_OFFSET_BARS,
+                            barSpacing: 7,
+                            minBarSpacing: 2,
                             tickMarkFormatter: (time, tickMarkType, locale) => {
                                 const taipeiStr = formatUnixToTaipeiString(time, 'datetime');
                                 const parts = taipeiStr.split(' ');
@@ -1311,12 +1428,13 @@
                     });
                     resizeObserver.observe(container);
 
-                    // Subscribe to hover crosshair move to show current OHLCV
+                    // Subscribe to hover crosshair move to show colored OHLCV & restore latest bar on leave
                     chart.subscribeCrosshairMove(param => {
                         const priceLbl = document.getElementById(`price-lbl-${key}`);
                         if (!priceLbl) return;
 
                         if (!param || !param.time || param.point === undefined || param.point.x < 0 || param.point.y < 0) {
+                            updateLatestOhlcvLabel(key);
                             return;
                         }
 
@@ -1324,13 +1442,13 @@
                         const volumeData = param.seriesData.get(volumeSeries);
 
                         if (candleData) {
-                            const open = candleData.open !== undefined ? candleData.open.toFixed(2) : '--';
-                            const high = candleData.high !== undefined ? candleData.high.toFixed(2) : '--';
-                            const low = candleData.low !== undefined ? candleData.low.toFixed(2) : '--';
-                            const close = candleData.close !== undefined ? candleData.close.toFixed(2) : '--';
-                            const volume = volumeData && volumeData.value !== undefined ? Math.floor(volumeData.value) : '--';
-                            
-                            priceLbl.textContent = `開: ${open} | 高: ${high} | 低: ${low} | 收: ${close} | 量: ${volume}`;
+                            const idx = barIndexByTime[key].get(param.time);
+                            const kbars = currentKbarsData[key] || [];
+                            const prevClose = (idx !== undefined && idx > 0 && kbars[idx - 1])
+                                ? kbars[idx - 1].close
+                                : candleData.open;
+                            const volVal = volumeData && volumeData.value !== undefined ? volumeData.value : null;
+                            priceLbl.innerHTML = formatOhlcvHtml(candleData, volVal, prevClose);
                         }
                     });
                 });
@@ -1404,8 +1522,12 @@
                             volumeSeriesList[key].setData(formattedVolume);
                         }
 
-                        // Cache formatted candles data
+                        // Cache formatted candles & volumes data + time index map
                         currentKbarsData[key] = formattedCandles;
+                        currentVolumesData[key] = formattedVolume;
+                        const idxMap = new Map();
+                        formattedCandles.forEach((c, idx) => idxMap.set(c.time, idx));
+                        barIndexByTime[key] = idxMap;
 
                         // Conditional SMC rendering based on Review Mode
                         if (isReviewMode) {
@@ -1420,18 +1542,12 @@
                             if (preserveRange && oldLogicalRange) {
                                 charts[key].timeScale().setVisibleLogicalRange(oldLogicalRange);
                             } else if (!isReviewMode || key === '1d') {
-                                charts[key].timeScale().fitContent();
+                                resetChartView(key);
                             }
                         }
                         
-                        // Set initial header text to last candle data
-                        const priceLbl = document.getElementById(`price-lbl-${key}`);
-                        if (priceLbl && kbars.length > 0) {
-                            const lastBar = kbars[kbars.length - 1];
-                            priceLbl.textContent = `開: ${lastBar.open.toFixed(2)} | 高: ${lastBar.high.toFixed(2)} | 低: ${lastBar.low.toFixed(2)} | 收: ${lastBar.close.toFixed(2)} | 量: ${Math.floor(lastBar.volume)}`;
-                        } else if (priceLbl) {
-                            priceLbl.textContent = '無歷史 K 線資料';
-                        }
+                        // Set initial header text to last candle data with colored OHLCV
+                        updateLatestOhlcvLabel(key);
                     });
                 } else {
                     showToast("載入多週期 K 線失敗！", 'error');
