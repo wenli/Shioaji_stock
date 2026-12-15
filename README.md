@@ -39,7 +39,7 @@
 ### 2. OB 即時雷達、S+/A 級高勝率共振與雙軌交易計畫
 * **多週期 SMC 引擎 ([app/smc_detector.py](app/smc_detector.py))**：自動識別 `5M / 15M / 60M / 1D` 未緩解多空 Order Block 與 20MA/60MA 動能濾網。
 * **⭐ S+/A 級黃金高勝率共振**：整合「60K EMA20 順勢 + 60K Dealing Range 折價/SSL 掃蕩 + 5K Galen Woods PA 反轉確認」，即時輸出實證最優風控計畫（計畫 A `1:1.5 RR` / 計畫 B `1:2.0 RR`）。
-* **雙軌執行與戰略分析彈窗**：每張雷達卡支援 `[左側 POI | 右側突破]` 即時切換，一鍵開啟 Glassmorphism 戰略分析彈窗（含三維指標、風控矩陣、Mermaid 流程圖與一鍵複製計畫）。
+* **雙軌執行、戰略分析與一鍵回測**：每張雷達卡支援 `[左側 POI | 右側突破]` 即時切換與「**戰略分析**」彈窗（三維指標、風控矩陣、Mermaid 流程圖與一鍵複製計畫），並內建「**歷史回測**」按鈕一鍵帶入標的與模式開啟 `/backtest` 自動回測。
 
 ### 3. TWSE / TPEX 官方真實基本面與三大法人籌碼
 * **零造假官方全市場 API ([app/chip_fundamental_fetcher.py](app/chip_fundamental_fetcher.py))**：
@@ -52,9 +52,11 @@
 * **台股紅綠彩色 OHLCV 浮動列**：等寬數字 (`tabular-nums`) 防抖動，顯示漲跌點數與漲跌幅 %，游標移出自動還原最新 K 棒。
 * **圖表直接繪製入場點位**：工具列提供「`入場點位`」開關與劇本選單（`左側 POI` / `右側突破` / `共振計畫`），以 LightweightCharts `PriceLine` 直接在畫布標出 **Entry、SL、TP1、TP2** 水平價位線與損益 %。
 
-### 5. 多策略量化回測與百倍極速批次掃描 (`/backtest`)
-* **五大回測策略 ([app/backtester.py](app/backtester.py))**：支援 `⭐ S+/A 級黃金高勝率共振`、`SMC (ob_pa_limit / FVG / OB / OTE)`、`EMA 均線交叉`、`Bollinger Bands`、`KD 轉折`，提供雙向交易、當沖/波段切換與延後保本移損。
-* **極速向量化引擎 ([app/fast_stock_simulator.py](app/fast_stock_simulator.py))**：單檔回測僅 ~70ms，回測頁頂部內建「**⚡ 多股極速批次掃描排行榜**」，一鍵掃描全自選股勝率與報酬天梯榜，點擊任一標的即無縫帶入下方詳細資產曲線與交易日誌。
+### 5. OB 觸及即時雷達策略專用回測與批次掃描 (`/backtest`)
+* **雷達三大實戰模式 ([app/ob_radar_backtester.py](app/ob_radar_backtester.py))**：100% 對齊首頁 OB 即時雷達邏輯，支援 `⭐ 高勝率共振 (S+/A 級)`、`🛡️ 左側 OB POI 掛單`、`⚡ 右側 OB 突破確認` 與 `🔥 動能推薦濾網`（前一日收盤 ≥ 20MA ≥ 60MA 且 20日均量 ≥ 2,000 張），嚴守零未來函數與保守撮合（同棒 SL 優先、跳空開盤成交）。
+* **台股整張實盤與兩段分批停利**：嚴格以 **整張（1,000 股）** 下單並回報資金/風控不足略過次數；支援切換「**兩段分批停利**（TP1 減碼 50%＋移損保本，剩餘拚 TP2；單張則於 TP1 自動保本續抱）」與「單一目標全出」，預設自動對齊各模式 R:R（共振 `1:1.5 / 1:2.0`、雙軌 `1:2.0 / 1:3.0`）。
+* **單檔精測 & 全體自選股掃描 ([frontend/backtest.html](frontend/backtest.html))**：支援單檔深入診斷（TP1/TP2 達標率、PA 型態與週期績效拆解、淨值曲線與點擊跳轉 `/chart/{code}` 覆盤）以及全體自選股批次排行掃描（點擊排行榜列即可下鑽明細）。
+* **向量化引擎支援 ([app/fast_stock_simulator.py](app/fast_stock_simulator.py)) & 傳統回測 ([app/backtester.py](app/backtester.py))**：保留極速向量化網格研究引擎與既有 `/api/backtest` 介面相容性。
 
 ---
 
@@ -76,13 +78,13 @@ flowchart LR
     subgraph Engine["FastAPI 核心運算引擎"]
         SMC["SMC 偵測與共振引擎 (smc_detector.py)"]
         CHIP["真實籌碼與財報快取 (chip_fundamental_fetcher.py)"]
-        BT["多策略與向量化回測 (backtester / fast_simulator)"]
+        BT["OB 雷達回測與向量化引擎 (ob_radar_backtester / fast_simulator)"]
     end
 
     subgraph UI["Web 交易終端 (Port 8001)"]
         DASH["首頁儀表板與 OB 雷達 (/)"]
         CHART["四宮格 K 線與入場線 (/chart/code)"]
-        BTUI["回測與極速批次排行 (/backtest)"]
+        BTUI["OB 雷達專用回測與排行 (/backtest)"]
     end
 
     SJ --> DB
@@ -149,12 +151,13 @@ Shioaji_stock/
 │   ├── main.py                        # FastAPI 主入口、Web APIs 與排程生命週期
 │   ├── smc_detector.py                # SMC OB 識別、S+/A 共振與雙軌 Trade Setup 引擎
 │   ├── chip_fundamental_fetcher.py    # TWSE/TPEX 官方基本面與三大法人籌碼快取模組
-│   ├── backtester.py                  # 核心多策略回測引擎 (High-Winrate, SMC, EMA, BB, KD)
+│   ├── ob_radar_backtester.py         # OB 觸及即時雷達專用回測引擎 (單檔/批次、嚴格整張與分批TP)
+│   ├── backtester.py                  # 既有通用多策略回測引擎 (保留 API 相容)
 │   └── fast_stock_simulator.py        # 極速向量化回測模擬引擎 (~70ms/檔)
 ├── frontend/
 │   ├── index.html                     # 分段式儀表板 (追蹤清單 / OB 雷達 / 排除清單 / 設定)
 │   ├── chart.html                     # 滿版四宮格 K 線看盤與入場價位線終端
-│   └── backtest.html                  # 多策略回測與自選股極速批次掃描頁面
+│   └── backtest.html                  # OB 觸及即時雷達專用回測與全體自選股掃描頁面
 ├── docs/                              # 操作手冊、系統規格書與量化實證研究報告
 ├── data/                              # SQLite 資料庫目錄 (Shioaji.db / Y.db，受 .gitignore 保護)
 ├── CHANGELOG.md                       # 完整版本更新歷史
@@ -174,7 +177,7 @@ Shioaji_stock/
 | **籌碼財報** | `POST /api/chips-fundamentals/refresh` | 立即從 TWSE/TPEX 官方 API 批次刷新全清單基本面與三大法人籌碼 |
 | **雷達分析** | `GET /api/ob-radar` · `GET /api/stock-analysis-report/{code}` | OB POI 觸及雷達、三維複合分析報告、雙軌計畫與 Mermaid 流程圖 |
 | **圖表資料** | `GET /api/kbars/multi/{code}` | 一次回傳四週期 K 線、標準 OB、`trade_setups` 雙軌點位與共振計畫 |
-| **量化回測** | `POST /api/backtest` · `POST /api/backtest/batch-scan` | 單股多策略回測（含淨值曲線與日誌）、全自選股極速向量化批次掃描 |
+| **量化回測** | `POST /api/ob-radar/backtest` · `POST /api/ob-radar/backtest/batch` · `POST /api/backtest` | OB 雷達專用單檔精測（含診斷拆解與淨值曲線）、全自選股批次掃描排行與既有通用回測 |
 | **系統狀態** | `GET /api/status` · `GET /api/system/db-info` · `POST /api/config/source` | 連線狀態、SQLite 容量監控與 Shioaji/Yahoo 來源切換 |
 
 ---
@@ -198,12 +201,13 @@ Shioaji_stock/
 
 ## 🛠️ 近期重點更新
 
+* **#29 🛰️ OB 觸及即時雷達策略專用回測系統**：新增 [ob_radar_backtester.py](app/ob_radar_backtester.py) 與全面改版 [frontend/backtest.html](frontend/backtest.html)，專注三大雷達實戰模式（S+/A 共振、左側 POI、右側突破）、動能濾網、嚴格整張分批停利與全體自選股排行下鑽，並於首頁雷達卡新增一鍵「歷史回測」。
 * **#28 🎯 圖表入場點位價位線**：[frontend/chart.html](frontend/chart.html) 新增 `入場點位` 開關與 `左側 POI / 右側突破 / 共振計畫` 切換，直接繪製 Entry / SL / TP1 / TP2 水平線。
 * **#27 📈 圖表視覺與預設縮放升級**：預設聚焦 100/120 根 K 棒與重置視角按鈕、台股紅綠彩色 OHLCV 浮動列（含漲跌幅 % 與 `tabular-nums`）。
 * **#26 📊 官方真實基本面與法人籌碼**：全面改接 TWSE/TPEX 全市場批次 API、客觀量化標籤、`N/A` 防造假、手動刷新與平日 `15:30` 排程。
 * **#25 ⚡ 高勝率共振回測與極速批次排行**：[frontend/backtest.html](frontend/backtest.html) 整合 S+/A 共振策略與全自選股極速掃描天梯榜。
 
-> 完整 28 項歷史變更紀錄請參閱 [CHANGELOG.md](CHANGELOG.md)。
+> 歷史變更紀錄請參閱 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 
