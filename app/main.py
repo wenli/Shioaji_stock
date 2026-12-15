@@ -17,7 +17,9 @@ import scheduler_manager as sm
 import pandas as pd
 import numpy as np
 from fastapi.encoders import ENCODERS_BY_TYPE
+from typing import Optional
 from app import backtester
+from app import ob_radar_backtester
 from app import smc_detector
 from app import chip_fundamental_fetcher
 
@@ -112,6 +114,28 @@ class BacktestRequest(BaseModel):
     ltf_timeframe: str = "5k"
     strategy_name: str = "smc"
     breakeven_rr: float = 0.0
+
+class OBRadarBacktestRequest(BaseModel):
+    code: Optional[str] = None
+    codes: Optional[list[str]] = None
+    start_date: str
+    end_date: str
+    strategy_mode: str = "resonance"
+    ob_timeframe: str = "60k"
+    grade_filter: str = "S+"
+    pa_filter: str = "all"
+    use_momentum_filter: bool = False
+    exit_mode: str = "split_tp"
+    tp1_rr: Optional[float] = None
+    tp2_rr: Optional[float] = None
+    breakeven_rr: float = 0.0
+    sl_atr_mult: float = 0.8
+    direction: str = "long"
+    holding_mode: str = "swing"
+    max_hold_days: int = 5
+    initial_balance: float = 1000000.0
+    risk_pct: float = 0.02
+    fee_discount: float = 0.6
 
 def update_env_file(key: str, value: str):
     env_path = Path(__file__).resolve().parent.parent / ".env"
@@ -1273,6 +1297,78 @@ def run_backtest_endpoint(req: BacktestRequest):
     except Exception as e:
         logger.error(f"Backtest execution failed: {e}")
         raise HTTPException(status_code=500, detail=f"回測執行錯誤: {str(e)}")
+
+
+@app.post("/api/ob-radar/backtest")
+def run_ob_radar_backtest_endpoint(req: OBRadarBacktestRequest):
+    """Runs dedicated OB Live Radar backtest for a single stock."""
+    if not req.code or not req.code.strip():
+        raise HTTPException(status_code=400, detail="請選擇要回測的股票代碼。")
+    try:
+        result = ob_radar_backtester.run_ob_radar_backtest(
+            code=req.code.strip(),
+            start_date=req.start_date,
+            end_date=req.end_date,
+            strategy_mode=req.strategy_mode,
+            ob_timeframe=req.ob_timeframe,
+            grade_filter=req.grade_filter,
+            pa_filter=req.pa_filter,
+            use_momentum_filter=req.use_momentum_filter,
+            exit_mode=req.exit_mode,
+            tp1_rr=req.tp1_rr,
+            tp2_rr=req.tp2_rr,
+            breakeven_rr=req.breakeven_rr,
+            sl_atr_mult=req.sl_atr_mult,
+            direction=req.direction,
+            holding_mode=req.holding_mode,
+            max_hold_days=req.max_hold_days,
+            initial_balance=req.initial_balance,
+            risk_pct=req.risk_pct,
+            fee_discount=req.fee_discount,
+        )
+        if not result.get("success", False):
+            raise HTTPException(status_code=400, detail=result.get("error", "回測執行失敗"))
+        return result
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"OB Radar single backtest failed: {e}")
+        raise HTTPException(status_code=500, detail=f"OB 雷達回測執行錯誤: {str(e)}")
+
+
+@app.post("/api/ob-radar/backtest/batch")
+def run_ob_radar_batch_backtest_endpoint(req: OBRadarBacktestRequest):
+    """Runs dedicated OB Live Radar batch backtest across all wishlist stocks."""
+    try:
+        result = ob_radar_backtester.run_ob_radar_batch_backtest(
+            codes=req.codes,
+            start_date=req.start_date,
+            end_date=req.end_date,
+            strategy_mode=req.strategy_mode,
+            ob_timeframe=req.ob_timeframe,
+            grade_filter=req.grade_filter,
+            pa_filter=req.pa_filter,
+            use_momentum_filter=req.use_momentum_filter,
+            exit_mode=req.exit_mode,
+            tp1_rr=req.tp1_rr,
+            tp2_rr=req.tp2_rr,
+            breakeven_rr=req.breakeven_rr,
+            sl_atr_mult=req.sl_atr_mult,
+            direction=req.direction,
+            holding_mode=req.holding_mode,
+            max_hold_days=req.max_hold_days,
+            initial_balance=req.initial_balance,
+            risk_pct=req.risk_pct,
+            fee_discount=req.fee_discount,
+        )
+        if not result.get("success", False):
+            raise HTTPException(status_code=400, detail=result.get("error", "批次掃描失敗"))
+        return result
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"OB Radar batch backtest failed: {e}")
+        raise HTTPException(status_code=500, detail=f"OB 雷達批次掃描錯誤: {str(e)}")
 
 if __name__ == "__main__":
     import uvicorn
