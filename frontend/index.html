@@ -1102,6 +1102,28 @@
             transform: translateY(-1px);
         }
 
+        .btn-radar-backtest {
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.18), rgba(79, 172, 254, 0.22));
+            color: #c4b5fd;
+            border: 1px solid rgba(168, 85, 247, 0.4);
+            border-radius: 8px;
+            padding: 4px 10px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.25s ease;
+        }
+
+        .btn-radar-backtest:hover {
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.35), rgba(79, 172, 254, 0.45));
+            box-shadow: 0 0 12px rgba(168, 85, 247, 0.35);
+            color: #fff;
+            transform: translateY(-1px);
+        }
+
         /* Analysis Report Modal */
         .analysis-modal-overlay {
             position: fixed;
@@ -1418,7 +1440,7 @@
             <!-- One Key Sync & SMC Backtest -->
             <div class="sync-box" style="display: flex; gap: 0.75rem; width: 100%;">
                 <a href="/backtest" target="_blank" class="btn btn-secondary" style="flex: 1; text-decoration: none;">
-                    <i class="fa-solid fa-flask"></i> SMC 回測
+                    <i class="fa-solid fa-flask"></i> OB 雷達回測
                 </a>
                 <button id="sync-btn" class="btn btn-secondary" style="flex: 1;">
                     <i class="fa-solid fa-rotate"></i> 一鍵更新
@@ -2175,6 +2197,16 @@
                 const volInfo = stock.avg_vol_20d ? `${stock.avg_vol_20d.toLocaleString()} 張` : '-';
                 const maInfo = stock.ma20 ? `20MA ${stock.ma20}` : '';
 
+                const defaultBtMode = (hwr.grade === 'S+' || hwr.grade === 'A') ? 'resonance' : 'left_poi';
+                const touchList = Array.isArray(stock.active_touches) ? stock.active_touches : [];
+                let defaultBtTf = '60k';
+                for (const candTf of ['60k', '15k', '5k', '1d']) {
+                    if (touchList.includes(candTf)) {
+                        defaultBtTf = candTf;
+                        break;
+                    }
+                }
+
                 item.innerHTML = `
                     <div class="radar-item-top">
                         <div class="stock-info" style="display: flex; flex-direction: column; gap: 4px;">
@@ -2198,7 +2230,10 @@
                     </div>
                     ${confluenceHTML}
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06);">
-                        <button class="btn-radar-analysis" onclick="openStockAnalysis('${stock.code}', event)"><i class="fa-solid fa-file-waveform"></i> 戰略分析</button>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <button class="btn-radar-analysis" onclick="openStockAnalysis('${stock.code}', event)"><i class="fa-solid fa-file-waveform"></i> 戰略分析</button>
+                            <button class="btn-radar-backtest" onclick="openRadarBacktest('${stock.code}', '${defaultBtMode}', '${defaultBtTf}', event)"><i class="fa-solid fa-flask"></i> 歷史回測</button>
+                        </div>
                         <div style="font-size: 0.75rem; color: var(--neon-blue); display: flex; align-items: center; gap: 4px;">
                             <span>進入圖表</span> <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.7rem;"></i>
                         </div>
@@ -2782,6 +2817,12 @@
             if (pctTp1) pctTp1.textContent = setupData.tp1_gain_pct ? `+${setupData.tp1_gain_pct}%` : '';
             if (valTp2) valTp2.textContent = setupData.tp2 ? setupData.tp2.toFixed(1) : '-';
             if (pctTp2) pctTp2.textContent = setupData.tp2_gain_pct ? `+${setupData.tp2_gain_pct}%` : '';
+        }
+
+        function openRadarBacktest(code, mode, tf, event) {
+            if (event) event.stopPropagation();
+            const url = `/backtest?code=${encodeURIComponent(code)}&mode=${encodeURIComponent(mode || 'resonance')}&tf=${encodeURIComponent(tf || '60k')}&autorun=1`;
+            window.open(url, '_blank');
         }
 
         async function openStockAnalysis(code, event) {
