@@ -376,7 +376,7 @@ def run_ob_radar_backtest(
     direction: str = "long",
     holding_mode: str = "swing",
     max_hold_days: int = 5,
-    initial_balance: float = 1000000.0,
+    initial_balance: float = 2000000.0,
     risk_pct: float = 0.02,
     fee_discount: float = 0.6,
     conn: Optional[sqlite3.Connection] = None,

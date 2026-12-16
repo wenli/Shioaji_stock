@@ -1002,7 +1002,7 @@
 
                     <div class="form-group" id="be-rr-group" style="display: none; margin-bottom: 0.75rem;">
                         <label for="backtest-be-rr">單一出場合約保本門檻 (R:R，0=關閉)</label>
-                        <input type="number" id="backtest-be-rr" min="0" max="10" step="0.2" value="1.0">
+                        <input type="number" id="backtest-be-rr" min="0" max="10" step="0.1" value="1.0">
                     </div>
 
                     <div class="form-row" style="margin-bottom: 0.75rem;">
@@ -1019,20 +1019,27 @@
                         </div>
                     </div>
 
-                    <div class="form-row" style="margin-bottom: 0.75rem;">
+                    <div class="form-row" style="margin-bottom: 0.5rem;">
                         <div class="form-group">
                             <label for="backtest-balance">初始資金 (元)</label>
-                            <input type="number" id="backtest-balance" required min="10000" step="50000" value="1000000">
+                            <input type="number" id="backtest-balance" required min="10000" step="10000" value="2000000">
                         </div>
                         <div class="form-group">
                             <label for="backtest-risk">單筆風險 (%)</label>
-                            <input type="number" id="backtest-risk" required min="0.2" max="10" step="0.2" value="2.0">
+                            <input type="number" id="backtest-risk" required min="0.1" max="10" step="0.1" value="2.0">
                         </div>
                     </div>
 
+                    <div class="quick-dates" style="margin-bottom: 0.75rem;" id="quick-balance-group">
+                        <button type="button" class="quick-date-btn" data-balance="500000" onclick="setQuickBalance(500000)">50萬</button>
+                        <button type="button" class="quick-date-btn" data-balance="1000000" onclick="setQuickBalance(1000000)">100萬</button>
+                        <button type="button" class="quick-date-btn" data-balance="2000000" onclick="setQuickBalance(2000000)">200萬</button>
+                        <button type="button" class="quick-date-btn" data-balance="5000000" onclick="setQuickBalance(5000000)">500萬</button>
+                    </div>
+
                     <div class="form-group" style="margin-bottom: 1.15rem;">
-                        <label for="backtest-fee-discount">券商手續費折讓 (預設 6 折 = 0.60)</label>
-                        <input type="number" id="backtest-fee-discount" required min="0.1" max="1.0" step="0.05" value="0.60">
+                        <label for="backtest-fee-discount">券商手續費折讓 (例：6 折=0.60、2.8 折=0.28)</label>
+                        <input type="number" id="backtest-fee-discount" required min="0.1" max="1.0" step="0.01" value="0.60">
                     </div>
 
                     <button type="submit" id="run-btn" class="btn btn-primary">
@@ -1279,10 +1286,25 @@
             right_confirm: '⚡ 右側 OB 突破確認',
         };
 
+        const PREF_STORAGE_KEY = 'ob_radar_backtest_prefs_v1';
+
         window.addEventListener('DOMContentLoaded', async () => {
             setQuickRange('6m');
+            loadUserPrefs();
+            syncQuickBalanceHighlight();
             syncExitControls();
             syncHoldingControls();
+
+            ['backtest-balance', 'backtest-risk', 'backtest-fee-discount'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('change', () => {
+                        saveUserPrefs();
+                        if (id === 'backtest-balance') syncQuickBalanceHighlight();
+                    });
+                }
+            });
+
             await fetchWishlist();
 
             // Apply URL params if coming from OB Radar card
@@ -1317,6 +1339,62 @@
                 handleBacktestSubmit();
             }
         });
+
+        function setQuickBalance(amount) {
+            const el = document.getElementById('backtest-balance');
+            if (el) {
+                el.value = String(amount);
+                saveUserPrefs();
+                syncQuickBalanceHighlight();
+            }
+        }
+
+        function syncQuickBalanceHighlight() {
+            const curVal = Number(document.getElementById('backtest-balance')?.value || 0);
+            document.querySelectorAll('#quick-balance-group .quick-date-btn').forEach(btn => {
+                const isMatch = Number(btn.dataset.balance) === curVal;
+                btn.style.borderColor = isMatch ? 'var(--neon-blue)' : '';
+                btn.style.color = isMatch ? 'var(--neon-blue)' : '';
+                btn.style.background = isMatch ? 'rgba(0, 242, 254, 0.12)' : '';
+            });
+        }
+
+        function loadUserPrefs() {
+            try {
+                const raw = localStorage.getItem(PREF_STORAGE_KEY);
+                if (!raw) return;
+                const prefs = JSON.parse(raw);
+                if (prefs && typeof prefs === 'object') {
+                    const bal = Number(prefs.balance);
+                    if (Number.isFinite(bal) && bal >= 10000) {
+                        document.getElementById('backtest-balance').value = String(Math.round(bal / 10000) * 10000);
+                    }
+                    const risk = Number(prefs.risk);
+                    if (Number.isFinite(risk) && risk >= 0.1 && risk <= 10) {
+                        document.getElementById('backtest-risk').value = risk.toFixed(1);
+                    }
+                    const fee = Number(prefs.fee_discount);
+                    if (Number.isFinite(fee) && fee >= 0.1 && fee <= 1.0) {
+                        document.getElementById('backtest-fee-discount').value = fee.toFixed(2);
+                    }
+                }
+            } catch (err) {
+                console.warn('Failed to load backtest preferences:', err);
+            }
+        }
+
+        function saveUserPrefs() {
+            try {
+                const prefs = {
+                    balance: parseFloat(document.getElementById('backtest-balance').value),
+                    risk: parseFloat(document.getElementById('backtest-risk').value),
+                    fee_discount: parseFloat(document.getElementById('backtest-fee-discount').value),
+                };
+                localStorage.setItem(PREF_STORAGE_KEY, JSON.stringify(prefs));
+            } catch (err) {
+                console.warn('Failed to save backtest preferences:', err);
+            }
+        }
 
         function setQuickRange(preset) {
             const now = new Date();
