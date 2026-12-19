@@ -58,31 +58,30 @@ flowchart LR
 
 ## 🚀 快速啟動
 
-### 1. 安裝環境（Python 3.10+）
+### 方式一：Windows 一鍵安裝與啟動（推薦）
+1. **首次安裝**：直接雙擊根目錄的 **`install.bat`**，系統會自動完成：
+   * 偵測 `uv` / Python 3.10+（若未安裝 Python，會詢問是否透過 Windows 內建 `winget` 自動安裝 Python 3.11）。
+   * 建立獨立虛擬環境 `.venv` 並安裝 `requirements.txt` 全部相依套件。
+   * 互動式建立 `.env` 與預設資料來源（可選 **Yahoo Finance 免費免金鑰模式** 或 **Shioaji API 金鑰模式**；**若已有 `.env` 會自動保留不覆蓋**）。
+   * 可選於 Windows 桌面建立「`Shioaji 台股量化工作站`」與「`停止 Shioaji 伺服器`」捷徑。
+2. **日常啟動／自動補裝**：直接雙擊 **`start_app.bat`**（若尚未安裝 `.venv` 或日後 `git pull` 導致 `requirements.txt` 有新增套件，會自動呼叫 `install.bat --auto` 補裝後啟動，並自動開啟 `http://127.0.0.1:8001`）。
+3. **停止服務**：關閉命令視窗、按 `Ctrl + C`，或雙擊 **`stop_app.bat`**。
+
+### 方式二：手動終端安裝（進階）
 ```bash
+# 1. 建立並啟用虛擬環境（Python 3.10+）
 python -m venv .venv
 .venv\Scripts\activate   # Windows
+
+# 2. 安裝相依套件
 pip install -r requirements.txt
+
+# 3. 複製範本建立 .env（若僅使用 Yahoo 模式可免填 Shioaji 金鑰）
+copy .env.example .env
+
+# 4. 啟動服務
+.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
 ```
-
-### 2. 建立 `.env` 設定檔
-於專案根目錄建立 `.env`（**若僅使用 Yahoo Finance 模式可免填 Shioaji 金鑰**）：
-```env
-SHIOAJI_API_KEY=your_api_key
-SHIOAJI_SECRET_KEY=your_secret_key
-SHIOAJI_ENV=simulation
-
-DB_DIR=data
-YAHOO_IMPORT_MAX_PRICE=100
-YAHOO_IMPORT_LIMIT=20
-```
-
-### 3. 啟動與關閉
-* **Windows 一鍵啟動（推薦）**：雙擊 `start_app.bat`（自動啟用 `.venv`、防 Port 8001 衝突並自動開啟 `http://127.0.0.1:8001`）；關閉請雙擊 `stop_app.bat`。
-* **終端手動啟動**：
-  ```bash
-  .venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
-  ```
 
 ---
 
@@ -153,7 +152,10 @@ flowchart LR
 
 ```text
 Shioaji_stock/
-├── start_app.bat / stop_app.bat       # Windows 一鍵啟動與安全關閉腳本
+├── install.bat                        # Windows 一鍵安裝精靈 (建環境 / 裝套件 / 引導 .env / 桌面捷徑)
+├── setup_wizard.py                    # 安裝精靈輔助腳本 (指紋比對 / 互動設定 .env / 建立捷徑)
+├── start_app.bat / stop_app.bat       # Windows 智慧防呆啟動與安全關閉腳本
+├── .env.example                       # 環境變數設定範本 (複製為 .env 使用)
 ├── download_stock_data.py             # K 線下載、多週期 Resample 聚合與 DB 管理
 ├── scheduler_manager.py               # APScheduler 排程 (13:40 K線同步 / 15:30 籌碼財報)
 ├── app/
