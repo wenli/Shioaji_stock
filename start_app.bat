@@ -13,23 +13,56 @@ echo   [START] Shioaji Stock 台股願望清單與多策略量化回測工作站
 echo ====================================================================
 echo.
 
-REM 1. 虛擬環境自動偵測與啟用
-if exist "%~dp0.venv\Scripts\activate.bat" (
-    echo [資訊] 偵測到專案虛擬環境 [.venv]，正在啟用...
-    call "%~dp0.venv\Scripts\activate.bat"
-) else if exist "%~dp0venv\Scripts\activate.bat" (
-    echo [資訊] 偵測到專案虛擬環境 [venv]，正在啟用...
-    call "%~dp0venv\Scripts\activate.bat"
+REM 1. 智慧檢查虛擬環境與 requirements.txt 套件指紋
+set "USE_VENV="
+if exist "%~dp0.venv\Scripts\python.exe" (
+    set "USE_VENV=.venv"
+) else if exist "%~dp0venv\Scripts\python.exe" (
+    set "USE_VENV=venv"
+)
+
+if not defined USE_VENV goto :NEED_INSTALL
+
+"%~dp0!USE_VENV!\Scripts\python.exe" "%~dp0setup_wizard.py" --check-deps >nul 2>&1
+if errorlevel 1 goto :NEED_UPDATE
+goto :ACTIVATE_VENV
+
+:NEED_INSTALL
+echo [提示] 尚未建立虛擬環境，自動啟動首次安裝...
+call "%~dp0install.bat" --auto
+if errorlevel 1 (
+    color 0C
+    echo [錯誤] 自動安裝失敗，請手動執行 install.bat 查看詳細訊息。
+    echo.
+    pause
+    exit /b 1
+)
+set "USE_VENV=.venv"
+goto :ACTIVATE_VENV
+
+:NEED_UPDATE
+echo [提示] 偵測到 requirements.txt 套件清單有更新，正在自動補裝...
+call "%~dp0install.bat" --auto
+if errorlevel 1 (
+    color 0C
+    echo [錯誤] 自動更新套件失敗，請手動執行 install.bat 查看詳細訊息。
+    echo.
+    pause
+    exit /b 1
+)
+if exist "%~dp0.venv\Scripts\python.exe" set "USE_VENV=.venv"
+goto :ACTIVATE_VENV
+
+:ACTIVATE_VENV
+if exist "%~dp0!USE_VENV!\Scripts\activate.bat" (
+    echo [資訊] 偵測到專案虛擬環境 [!USE_VENV!]，正在啟用...
+    call "%~dp0!USE_VENV!\Scripts\activate.bat"
 ) else (
-    where python >nul 2>&1
-    if errorlevel 1 (
-        color 0C
-        echo [錯誤] 系統未安裝 Python 或未加入 PATH 環境變數！
-        echo 請先安裝 Python 3.10+ 並勾選 Add Python to PATH。
-        echo.
-        pause
-        exit /b 1
-    )
+    color 0C
+    echo [錯誤] 找不到虛擬環境啟動腳本，請重新執行 install.bat。
+    echo.
+    pause
+    exit /b 1
 )
 
 REM 2. 檢查 Port 8001 是否已經在運行
@@ -46,9 +79,9 @@ if "%errorlevel%"=="0" (
 
 REM 3. 準備啟動服務
 echo [啟動] 正在啟動 FastAPI 後端伺服器 [Port 8001]...
-echo [定時] APScheduler 排程已設定：週一至週五 13:40 自動定時同步
+echo [定時] APScheduler 排程：週一至週五 13:40 [K線同步] / 15:30 [籌碼與基本面更新]
 echo [提示] 伺服器啟動完成後將自動在瀏覽器中開啟首頁。
-echo [提示] 如需停止服務，可直接關閉此視窗或按下 Ctrl + C。
+echo [提示] 如需停止服務，可直接關閉此視窗、按下 Ctrl + C 或執行 stop_app.bat。
 echo.
 
 REM 4. 背景異步倒數 2 秒後自動喚醒瀏覽器
