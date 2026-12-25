@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>股票多週期量價圖</title>
+    <link rel="icon" href="data:,">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -55,15 +56,17 @@
             overflow: hidden;
         }
 
-        /* 42px Slim Trading Toolbar */
+        /* Slim Trading Toolbar (wrappable) */
         header {
-            height: 42px;
             min-height: 42px;
-            max-height: 42px;
+            height: auto;
+            max-height: none;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 0 0.85rem;
+            flex-wrap: wrap;
+            gap: 0.4rem 0.75rem;
+            padding: 0.35rem 0.85rem;
             background: rgba(14, 18, 26, 0.95);
             backdrop-filter: blur(12px);
             border-bottom: 1px solid var(--border-color);
@@ -77,6 +80,7 @@
             display: flex;
             align-items: center;
             gap: 0.6rem;
+            min-width: 0;
         }
 
         .logo-glow {
@@ -116,14 +120,19 @@
         .header-actions {
             display: flex;
             align-items: center;
-            gap: 0.6rem;
+            flex-wrap: wrap;
+            gap: 0.45rem 0.55rem;
+        }
+
+        body.is-review-mode #entry-lines-container {
+            display: none !important;
         }
 
         .back-btn {
             display: inline-flex;
             align-items: center;
             gap: 0.35rem;
-            padding: 0.3rem 0.75rem;
+            padding: 0.3rem 0.7rem;
             border-radius: 6px;
             border: 1px solid var(--border-color);
             background: rgba(255, 255, 255, 0.04);
@@ -135,12 +144,25 @@
             text-decoration: none;
             height: 28px;
             line-height: 1;
+            white-space: nowrap;
         }
 
         .back-btn:hover {
             background: rgba(255, 255, 255, 0.1);
             border-color: var(--neon-blue);
             box-shadow: 0 0 8px rgba(0, 242, 254, 0.2);
+        }
+
+        body.is-review-mode .back-to-backtest-btn {
+            border-color: rgba(56, 189, 248, 0.45);
+            background: rgba(56, 189, 248, 0.12);
+            color: #7dd3fc;
+        }
+
+        body.is-review-mode .back-to-backtest-btn:hover {
+            background: rgba(56, 189, 248, 0.22);
+            border-color: #38bdf8;
+            color: #fff;
         }
 
         /* SMC Control Group styling */
@@ -239,17 +261,358 @@
             box-shadow: 0 0 6px var(--neon-blue);
         }
 
+        /* Workspace flex container holding chart grid + collapsible review drawer */
+        .chart-workspace {
+            display: flex;
+            flex: 1 1 auto;
+            min-height: 0;
+            min-width: 0;
+            width: 100%;
+            overflow: hidden;
+            background: #060709;
+        }
+
         /* 2x2 Seamless Full-Screen Grid (2px splitter) */
         .chart-grid {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
             grid-template-rows: repeat(2, 1fr);
             gap: 2px;
-            width: 100vw;
-            height: calc(100vh - 42px);
+            flex: 1 1 auto;
+            width: auto;
+            height: 100%;
+            min-width: 0;
+            min-height: 0;
             background: #060709;
             overflow: hidden;
             position: relative;
+        }
+
+        /* Review Banner (wrappable, zero hidden clipping) */
+        .review-banner {
+            min-height: 36px;
+            height: auto;
+            max-height: none;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.35rem 0.6rem;
+            padding: 0.3rem 0.8rem;
+            background: linear-gradient(90deg, rgba(16, 22, 36, 0.98) 0%, rgba(24, 30, 48, 0.98) 100%);
+            border-bottom: 1px solid rgba(255, 215, 0, 0.25);
+            flex-shrink: 0;
+            z-index: 95;
+        }
+
+        .review-banner.active {
+            display: flex;
+        }
+
+        .review-left-controls,
+        .review-summary-pills {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.38rem;
+            flex-shrink: 1;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .review-trade-counter {
+            font-size: 0.72rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-secondary);
+            padding: 0 0.2rem;
+            white-space: nowrap;
+        }
+
+        .review-seg {
+            display: inline-flex;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 6px;
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.25);
+            flex-shrink: 0;
+        }
+
+        .review-seg-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 0.72rem;
+            font-weight: 700;
+            font-family: inherit;
+            padding: 0.24rem 0.52rem;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            height: 24px;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        .review-seg-btn.active {
+            background: rgba(0, 242, 254, 0.22);
+            color: var(--neon-blue);
+        }
+
+        .review-nav-btn {
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-primary);
+            font-size: 0.72rem;
+            font-weight: 600;
+            font-family: inherit;
+            border-radius: 5px;
+            padding: 0 0.5rem;
+            height: 24px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            transition: all 0.18s ease;
+            white-space: nowrap;
+        }
+
+        .review-nav-btn:hover:not(:disabled) {
+            border-color: var(--neon-blue);
+            background: rgba(0, 242, 254, 0.15);
+            color: #fff;
+        }
+
+        .review-nav-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .review-nav-btn.active {
+            border-color: #38bdf8;
+            background: rgba(56, 189, 248, 0.2);
+            color: #7dd3fc;
+        }
+
+        .review-trade-select {
+            background: rgba(11, 14, 22, 0.92);
+            color: var(--text-primary);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 5px;
+            padding: 0 0.45rem;
+            height: 24px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            font-family: inherit;
+            max-width: 220px;
+            min-width: 0;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .review-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            height: 22px;
+            padding: 0 0.5rem;
+            border-radius: 999px;
+            font-size: 0.71rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-primary);
+            white-space: nowrap;
+        }
+
+        .review-pill.splus {
+            color: #fde047;
+            border-color: rgba(255, 215, 0, 0.55);
+            background: rgba(255, 215, 0, 0.14);
+        }
+
+        .review-pill.grade-a {
+            color: #7dd3fc;
+            border-color: rgba(56, 189, 248, 0.5);
+            background: rgba(56, 189, 248, 0.14);
+        }
+
+        .review-pill.win {
+            color: #00e676;
+            border-color: rgba(0, 230, 118, 0.45);
+            background: rgba(0, 230, 118, 0.12);
+        }
+
+        .review-pill.loss {
+            color: #ff4d79;
+            border-color: rgba(255, 51, 102, 0.45);
+            background: rgba(255, 51, 102, 0.12);
+        }
+
+        .review-pill.levels {
+            color: #cbd5e1;
+            font-family: monospace;
+            font-weight: 600;
+        }
+
+        /* Collapsible Review Detail & Legend Drawer */
+        .review-detail-drawer {
+            display: none;
+            width: 280px;
+            min-height: 0;
+            max-height: 100%;
+            overflow-y: auto;
+            flex-shrink: 0;
+            background: rgba(14, 18, 28, 0.98);
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 0.65rem 0.75rem;
+            gap: 0.7rem;
+            font-size: 0.76rem;
+        }
+
+        .review-detail-drawer.open {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .drawer-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 0.45rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .drawer-title {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .drawer-close-btn {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: var(--text-secondary);
+            width: 22px;
+            height: 22px;
+            border-radius: 4px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.72rem;
+        }
+
+        .drawer-close-btn:hover {
+            color: #fff;
+            border-color: var(--neon-blue);
+        }
+
+        .drawer-section {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            border-radius: 8px;
+            padding: 0.55rem 0.65rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.38rem;
+        }
+
+        .drawer-section-title {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--neon-blue);
+            letter-spacing: 0.3px;
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            margin-bottom: 0.1rem;
+        }
+
+        .drawer-kv-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.4rem;
+            line-height: 1.35;
+        }
+
+        .drawer-k {
+            color: var(--text-secondary);
+            font-size: 0.72rem;
+            flex-shrink: 0;
+        }
+
+        .drawer-v {
+            color: var(--text-primary);
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            text-align: right;
+            font-size: 0.73rem;
+        }
+
+        .drawer-ctx-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.3rem;
+        }
+
+        .ctx-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.16rem 0.45rem;
+            border-radius: 5px;
+            font-size: 0.69rem;
+            font-weight: 600;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-secondary);
+        }
+
+        .ctx-badge.ok {
+            color: #a3e635;
+            border-color: rgba(163, 230, 53, 0.4);
+            background: rgba(163, 230, 53, 0.1);
+        }
+
+        .drawer-legend-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.32rem 0.5rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.71rem;
+            color: #cbd5e1;
+            min-width: 0;
+        }
+
+        .legend-swatch {
+            width: 12px;
+            height: 3px;
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+
+        .legend-swatch.box {
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+        }
+
+        .drawer-legend-note {
+            font-size: 0.68rem;
+            color: var(--text-secondary);
+            margin-top: 0.15rem;
+            padding-top: 0.28rem;
+            border-top: 1px dashed rgba(255, 255, 255, 0.08);
         }
 
         .chart-card-mini {
@@ -258,12 +621,20 @@
             overflow: hidden;
             width: 100%;
             height: 100%;
+            min-height: 0;
+            min-width: 0;
             padding: 0;
             margin: 0;
             border: none;
             border-radius: 0;
             box-shadow: none;
-            display: block;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chart-card-mini.is-active-tf .chart-card-header {
+            background: linear-gradient(90deg, rgba(30, 41, 59, 0.95) 0%, #161b26 100%);
+            border-bottom-color: rgba(56, 189, 248, 0.35);
         }
 
         /* Maximized Single Chart Mode */
@@ -272,7 +643,7 @@
         }
 
         .chart-grid.maximized .chart-card-mini.is-maximized {
-            display: block !important;
+            display: flex !important;
             grid-column: 1 / -1;
             grid-row: 1 / -1;
             width: 100%;
@@ -280,23 +651,37 @@
             z-index: 50;
         }
 
-        /* Floating Overlay for Timeframe & OHLCV */
-        .chart-floating-overlay {
-            position: absolute;
-            top: 6px;
-            left: 8px;
-            z-index: 25;
-            pointer-events: none;
+        /* Non-Occluding Chart Card Header Bar */
+        .chart-card-header {
+            height: 28px;
+            min-height: 28px;
+            flex-shrink: 0;
             display: flex;
             align-items: center;
-            gap: 0.55rem;
-            background: rgba(15, 20, 30, 0.78);
-            backdrop-filter: blur(8px);
-            padding: 3px 9px;
-            border-radius: 5px;
-            border: 1px solid rgba(255, 255, 255, 0.09);
-            box-shadow: 0 2px 8px rgba(0,0,0,0.35);
-            max-width: calc(100% - 128px);
+            justify-content: space-between;
+            gap: 6px;
+            padding: 0 8px;
+            background: #161b26;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            z-index: 25;
+        }
+
+        /* Inline Timeframe & OHLCV Overlay inside Card Header */
+        .chart-floating-overlay {
+            position: static;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            background: transparent;
+            backdrop-filter: none;
+            padding: 0;
+            border-radius: 0;
+            border: none;
+            box-shadow: none;
+            max-width: none;
+            flex: 1 1 auto;
+            min-width: 0;
             overflow: hidden;
             white-space: nowrap;
         }
@@ -311,6 +696,19 @@
             flex-shrink: 0;
         }
 
+        .tf-active-badge {
+            display: none;
+            align-items: center;
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-size: 0.65rem;
+            font-weight: 700;
+            background: rgba(56, 189, 248, 0.18);
+            color: #7dd3fc;
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            flex-shrink: 0;
+        }
+
         .price-lbl-info {
             font-size: 0.75rem;
             color: var(--text-secondary);
@@ -322,6 +720,7 @@
             display: inline-flex;
             align-items: center;
             gap: 0.42rem;
+            min-width: 0;
         }
 
         .ohlc-key {
@@ -350,29 +749,27 @@
             font-weight: 500;
         }
 
-        /* Chart Control Buttons (Maximize) */
+        /* Chart Control Buttons inside Card Header */
         .chart-control-buttons {
-            position: absolute;
-            top: 6px;
-            right: 58px; /* Avoid overlapping TradingView price scale */
+            position: static;
+            flex-shrink: 0;
             z-index: 25;
             display: flex;
             gap: 4px;
         }
 
         .chart-action-btn {
-            background: rgba(19, 23, 34, 0.75);
-            backdrop-filter: blur(6px);
+            background: rgba(255, 255, 255, 0.04);
             border: 1px solid rgba(255, 255, 255, 0.1);
             color: var(--text-secondary);
-            width: 24px;
-            height: 24px;
+            width: 22px;
+            height: 22px;
             border-radius: 4px;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             transition: all 0.2s ease;
         }
 
@@ -385,10 +782,10 @@
 
         .chart-canvas-container {
             width: 100%;
-            height: 100%;
-            position: absolute;
-            top: 0;
-            left: 0;
+            height: auto;
+            flex: 1 1 auto;
+            min-height: 0;
+            position: relative;
             border: none;
             border-radius: 0;
             overflow: hidden;
@@ -481,30 +878,56 @@
             to { transform: rotate(360deg); }
         }
 
+        /* Compact / Tablet drawer width */
+        @media (max-width: 1279px) {
+            .review-detail-drawer {
+                width: 256px;
+            }
+        }
+
         /* Mobile layout RWD */
         @media (max-width: 768px) {
             html, body {
+                height: auto;
+                min-height: 100vh;
                 overflow-y: auto;
+                overflow-x: hidden;
             }
             .container {
                 height: auto;
+                min-height: 100vh;
+                overflow-y: auto;
+            }
+            .chart-workspace {
+                flex-direction: column;
+                overflow: visible;
+                flex: none;
             }
             .chart-grid {
                 grid-template-columns: 1fr;
                 grid-template-rows: auto;
+                width: 100%;
                 height: auto;
                 overflow-y: visible;
+                flex: none;
             }
             .chart-card-mini {
                 height: 340px;
                 flex-shrink: 0;
+            }
+            .review-detail-drawer {
+                width: 100%;
+                max-height: none;
+                border-left: none;
+                border-top: 1px solid rgba(255, 255, 255, 0.1);
+                overflow-y: visible;
             }
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <!-- Compact Slim Header (42px) -->
+        <!-- Compact Slim Header (wrappable) -->
         <header>
             <div class="header-title-section">
                 <div class="logo-glow">
@@ -518,7 +941,7 @@
                     <i class="fa-solid fa-rotate"></i>
                     <span>立即更新</span>
                 </button>
-                <div class="smc-control-container" title="切換顯示各週期進場 / 停損 / 停利水平價位線">
+                <div id="entry-lines-container" class="smc-control-container" title="切換顯示各週期進場 / 停損 / 停利水平價位線">
                     <span class="smc-label">
                         <i class="fa-solid fa-crosshairs" style="color: #fbbf24; margin-right: 4px;"></i>入場點位
                     </span>
@@ -532,6 +955,15 @@
                         <option value="resonance">共振計畫</option>
                     </select>
                 </div>
+                <div class="smc-control-container" title="切換顯示 60M EMA20/50 + DR 50% 折價區 與 15M EMA20">
+                    <span class="smc-label">
+                        <i class="fa-solid fa-layer-group" style="color: #a78bfa; margin-right: 4px;"></i>共振結構
+                    </span>
+                    <label class="switch">
+                        <input type="checkbox" id="resonance-toggle">
+                        <span class="slider"></span>
+                    </label>
+                </div>
                 <div class="smc-control-container">
                     <span class="smc-label">
                         <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--neon-blue); margin-right: 4px;"></i>SMC
@@ -541,78 +973,159 @@
                         <span class="slider"></span>
                     </label>
                 </div>
+                <a id="btn-back-to-backtest" href="/backtest" class="back-btn back-to-backtest-btn" title="返回 OB 雷達回測頁">
+                    <i class="fa-solid fa-arrow-left"></i> 返回回測
+                </a>
                 <a href="/" class="back-btn">
                     <i class="fa-solid fa-house"></i> 首頁
                 </a>
             </div>
         </header>
 
-        <!-- Charts Grid (100% borderless, max area) -->
-        <div id="chart-grid-container" class="chart-grid">
-            <!-- 5K Chart -->
-            <div id="chart-card-5k" class="chart-card-mini">
-                <div class="chart-floating-overlay">
-                    <span class="chart-floating-title"><i class="fa-solid fa-bolt" style="color: var(--neon-blue); margin-right: 4px;"></i>5M</span>
-                    <span id="price-lbl-5k" class="price-lbl-info">--</span>
+        <!-- Review Banner (shown only in backtest review mode) -->
+        <div id="review-banner" class="review-banner">
+            <div class="review-left-controls">
+                <div class="review-seg" role="group" aria-label="覆盤檢視模式">
+                    <button type="button" id="btn-view-single" class="review-seg-btn active" onclick="setReviewViewMode('single')">單筆精細</button>
+                    <button type="button" id="btn-view-all" class="review-seg-btn" onclick="setReviewViewMode('all')">全筆總覽</button>
                 </div>
-                <div class="chart-control-buttons">
-                    <button class="chart-action-btn" title="重置視角（回到最新 K 棒）" onclick="resetChartView('5k')">
-                        <i class="fa-solid fa-compress-arrows-alt"></i>
-                    </button>
-                    <button id="btn-max-5k" class="chart-action-btn btn-max" title="單圖放大/還原" onclick="toggleMaximize('5k')">
-                        <i class="fa-solid fa-expand"></i>
-                    </button>
+                <button type="button" id="btn-prev-trade" class="review-nav-btn" onclick="navigateReviewTrade(-1)" title="上一筆交易 (快捷鍵 [)">
+                    <i class="fa-solid fa-chevron-left"></i> 上一筆
+                </button>
+                <select id="review-trade-select" class="review-trade-select" onchange="selectReviewTrade(this.value)"></select>
+                <span id="review-trade-counter" class="review-trade-counter">0 / 0</span>
+                <button type="button" id="btn-next-trade" class="review-nav-btn" onclick="navigateReviewTrade(1)" title="下一筆交易 (快捷鍵 ])">
+                    下一筆 <i class="fa-solid fa-chevron-right"></i>
+                </button>
+                <div id="tf-focus-group" class="review-seg" role="group" aria-label="週期快速聚焦">
+                    <button type="button" class="review-seg-btn active" data-tf="grid" onclick="focusTimeframe('grid')">4格</button>
+                    <button type="button" class="review-seg-btn" data-tf="5k" onclick="focusTimeframe('5k')">5M</button>
+                    <button type="button" class="review-seg-btn" data-tf="15k" onclick="focusTimeframe('15k')">15M</button>
+                    <button type="button" class="review-seg-btn" data-tf="60k" onclick="focusTimeframe('60k')">60M</button>
+                    <button type="button" class="review-seg-btn" data-tf="1d" onclick="focusTimeframe('1d')">日K</button>
                 </div>
-                <div id="canvas-5k" class="chart-canvas-container"></div>
+                <button type="button" id="btn-focus-trade" class="review-nav-btn" onclick="focusActiveTrade()" title="重新置中對焦目前交易區間">
+                    <i class="fa-solid fa-crosshairs"></i> 定位交易
+                </button>
+                <button type="button" id="btn-review-details" class="review-nav-btn" aria-expanded="false" onclick="toggleReviewDrawer()" title="展開或收合交易計畫、共振檢核與圖例">
+                    <i class="fa-solid fa-sidebar-flip"></i> 覆盤詳情
+                </button>
             </div>
-            <!-- 15K Chart -->
-            <div id="chart-card-15k" class="chart-card-mini">
-                <div class="chart-floating-overlay">
-                    <span class="chart-floating-title"><i class="fa-solid fa-gauge-high" style="color: var(--neon-purple); margin-right: 4px;"></i>15M</span>
-                    <span id="price-lbl-15k" class="price-lbl-info">--</span>
+            <div class="review-summary-pills" id="review-summary-pills"></div>
+        </div>
+
+        <!-- Workspace: Charts Grid + Collapsible Review Inspector Drawer -->
+        <div id="chart-workspace" class="chart-workspace">
+            <!-- Charts Grid (100% borderless, max area) -->
+            <div id="chart-grid-container" class="chart-grid">
+                <!-- 5K Chart -->
+                <div id="chart-card-5k" class="chart-card-mini">
+                    <div class="chart-card-header">
+                        <div class="chart-floating-overlay">
+                            <span class="chart-floating-title"><i class="fa-solid fa-bolt" style="color: var(--neon-blue); margin-right: 4px;"></i>5M</span>
+                            <span id="tf-badge-5k" class="tf-active-badge">觸發</span>
+                            <span id="price-lbl-5k" class="price-lbl-info">--</span>
+                        </div>
+                        <div class="chart-control-buttons">
+                            <button class="chart-action-btn" title="重置視角（回到最新 K 棒）" onclick="resetChartView('5k')">
+                                <i class="fa-solid fa-compress-arrows-alt"></i>
+                            </button>
+                            <button id="btn-max-5k" class="chart-action-btn btn-max" title="單圖放大/還原" onclick="toggleMaximize('5k')">
+                                <i class="fa-solid fa-expand"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="canvas-5k" class="chart-canvas-container"></div>
                 </div>
-                <div class="chart-control-buttons">
-                    <button class="chart-action-btn" title="重置視角（回到最新 K 棒）" onclick="resetChartView('15k')">
-                        <i class="fa-solid fa-compress-arrows-alt"></i>
-                    </button>
-                    <button id="btn-max-15k" class="chart-action-btn btn-max" title="單圖放大/還原" onclick="toggleMaximize('15k')">
-                        <i class="fa-solid fa-expand"></i>
-                    </button>
+                <!-- 15K Chart -->
+                <div id="chart-card-15k" class="chart-card-mini">
+                    <div class="chart-card-header">
+                        <div class="chart-floating-overlay">
+                            <span class="chart-floating-title"><i class="fa-solid fa-gauge-high" style="color: var(--neon-purple); margin-right: 4px;"></i>15M</span>
+                            <span id="tf-badge-15k" class="tf-active-badge">觸發</span>
+                            <span id="price-lbl-15k" class="price-lbl-info">--</span>
+                        </div>
+                        <div class="chart-control-buttons">
+                            <button class="chart-action-btn" title="重置視角（回到最新 K 棒）" onclick="resetChartView('15k')">
+                                <i class="fa-solid fa-compress-arrows-alt"></i>
+                            </button>
+                            <button id="btn-max-15k" class="chart-action-btn btn-max" title="單圖放大/還原" onclick="toggleMaximize('15k')">
+                                <i class="fa-solid fa-expand"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="canvas-15k" class="chart-canvas-container"></div>
                 </div>
-                <div id="canvas-15k" class="chart-canvas-container"></div>
+                <!-- 60K Chart -->
+                <div id="chart-card-60k" class="chart-card-mini">
+                    <div class="chart-card-header">
+                        <div class="chart-floating-overlay">
+                            <span class="chart-floating-title"><i class="fa-solid fa-hourglass-half" style="color: var(--neon-red); margin-right: 4px;"></i>60M</span>
+                            <span id="tf-badge-60k" class="tf-active-badge">觸發</span>
+                            <span id="price-lbl-60k" class="price-lbl-info">--</span>
+                        </div>
+                        <div class="chart-control-buttons">
+                            <button class="chart-action-btn" title="重置視角（回到最新 K 棒）" onclick="resetChartView('60k')">
+                                <i class="fa-solid fa-compress-arrows-alt"></i>
+                            </button>
+                            <button id="btn-max-60k" class="chart-action-btn btn-max" title="單圖放大/還原" onclick="toggleMaximize('60k')">
+                                <i class="fa-solid fa-expand"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="canvas-60k" class="chart-canvas-container"></div>
+                </div>
+                <!-- 1D Chart -->
+                <div id="chart-card-1d" class="chart-card-mini">
+                    <div class="chart-card-header">
+                        <div class="chart-floating-overlay">
+                            <span class="chart-floating-title"><i class="fa-solid fa-calendar-days" style="color: var(--neon-green); margin-right: 4px;"></i>日K</span>
+                            <span id="tf-badge-1d" class="tf-active-badge">觸發</span>
+                            <span id="price-lbl-1d" class="price-lbl-info">--</span>
+                        </div>
+                        <div class="chart-control-buttons">
+                            <button class="chart-action-btn" title="重置視角（回到最新 K 棒）" onclick="resetChartView('1d')">
+                                <i class="fa-solid fa-compress-arrows-alt"></i>
+                            </button>
+                            <button id="btn-max-1d" class="chart-action-btn btn-max" title="單圖放大/還原" onclick="toggleMaximize('1d')">
+                                <i class="fa-solid fa-expand"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="canvas-1d" class="chart-canvas-container"></div>
+                </div>
             </div>
-            <!-- 60K Chart -->
-            <div id="chart-card-60k" class="chart-card-mini">
-                <div class="chart-floating-overlay">
-                    <span class="chart-floating-title"><i class="fa-solid fa-hourglass-half" style="color: var(--neon-red); margin-right: 4px;"></i>60M</span>
-                    <span id="price-lbl-60k" class="price-lbl-info">--</span>
-                </div>
-                <div class="chart-control-buttons">
-                    <button class="chart-action-btn" title="重置視角（回到最新 K 棒）" onclick="resetChartView('60k')">
-                        <i class="fa-solid fa-compress-arrows-alt"></i>
-                    </button>
-                    <button id="btn-max-60k" class="chart-action-btn btn-max" title="單圖放大/還原" onclick="toggleMaximize('60k')">
-                        <i class="fa-solid fa-expand"></i>
+
+            <!-- Collapsible Review Inspector & Legend Drawer -->
+            <aside id="review-detail-drawer" class="review-detail-drawer" aria-label="覆盤詳情與圖層圖例">
+                <div class="drawer-header">
+                    <div class="drawer-title">
+                        <i class="fa-solid fa-clipboard-check" style="color: #38bdf8;"></i>
+                        <span>覆盤詳情與圖例</span>
+                    </div>
+                    <button type="button" class="drawer-close-btn" onclick="toggleReviewDrawer(false)" title="收合覆盤詳情">
+                        <i class="fa-solid fa-xmark"></i>
                     </button>
                 </div>
-                <div id="canvas-60k" class="chart-canvas-container"></div>
-            </div>
-            <!-- 1D Chart -->
-            <div id="chart-card-1d" class="chart-card-mini">
-                <div class="chart-floating-overlay">
-                    <span class="chart-floating-title"><i class="fa-solid fa-calendar-days" style="color: var(--neon-green); margin-right: 4px;"></i>日K</span>
-                    <span id="price-lbl-1d" class="price-lbl-info">--</span>
+                <div id="drawer-trade-plan" class="drawer-section"></div>
+                <div id="drawer-resonance-ctx" class="drawer-section"></div>
+                <div id="drawer-layer-legend" class="drawer-section">
+                    <div class="drawer-section-title"><i class="fa-solid fa-palette"></i> 圖層色彩圖例</div>
+                    <div class="drawer-legend-grid">
+                        <div class="legend-item"><span class="legend-swatch" style="background:#38bdf8;"></span><span>進場線</span></div>
+                        <div class="legend-item"><span class="legend-swatch" style="background:#fb7185;"></span><span>SL 停損</span></div>
+                        <div class="legend-item"><span class="legend-swatch" style="background:#fbbf24;"></span><span>TP1</span></div>
+                        <div class="legend-item"><span class="legend-swatch" style="background:#a3e635;"></span><span>TP2</span></div>
+                        <div class="legend-item"><span class="legend-swatch" style="background:#e2e8f0;"></span><span>交易軌跡</span></div>
+                        <div class="legend-item"><span class="legend-swatch box" style="background:rgba(0,230,118,0.45);border:1px solid #00e676;"></span><span>多頭 OB/FVG</span></div>
+                        <div class="legend-item"><span class="legend-swatch box" style="background:rgba(255,51,102,0.45);border:1px solid #ff3366;"></span><span>空頭 OB/FVG</span></div>
+                        <div class="legend-item"><span class="legend-swatch" style="background:#22d3ee;"></span><span>60K/15K EMA20</span></div>
+                        <div class="legend-item"><span class="legend-swatch" style="background:#fb923c;"></span><span>60K EMA50</span></div>
+                        <div class="legend-item"><span class="legend-swatch" style="background:#a78bfa;"></span><span>DR 50% 折價區</span></div>
+                    </div>
+                    <div class="drawer-legend-note">台股慣例：紅漲 (#ff3366) ／ 綠跌 (#00e676)</div>
                 </div>
-                <div class="chart-control-buttons">
-                    <button class="chart-action-btn" title="重置視角（回到最新 K 棒）" onclick="resetChartView('1d')">
-                        <i class="fa-solid fa-compress-arrows-alt"></i>
-                    </button>
-                    <button id="btn-max-1d" class="chart-action-btn btn-max" title="單圖放大/還原" onclick="toggleMaximize('1d')">
-                        <i class="fa-solid fa-expand"></i>
-                    </button>
-                </div>
-                <div id="canvas-1d" class="chart-canvas-container"></div>
-            </div>
+            </aside>
         </div>
     </div>
 
@@ -706,18 +1219,505 @@
             }
         }
 
-        // Parse URL params for backtest review
+        // Parse URL params & localStorage session for backtest review
         const urlParams = new URLSearchParams(window.location.search);
+        const paramReviewId = urlParams.get('reviewId');
+        const paramView = urlParams.get('view');
+        const paramTradeIdx = urlParams.get('tradeIdx');
+
         let tradeEntryTime = urlParams.get('entryTime');
         let tradeExitTime = urlParams.get('exitTime');
         let tradeEntryPrice = urlParams.get('entryPrice') ? parseFloat(urlParams.get('entryPrice')) : null;
         let tradeExitPrice = urlParams.get('exitPrice') ? parseFloat(urlParams.get('exitPrice')) : null;
-        let tradeTf = urlParams.get('tf'); // '5k' or '15k'
-        let isReviewMode = !!tradeEntryTime;
+        let tradeTf = urlParams.get('tf'); // '5k', '15k', '60k', '1d'
 
-        // Store reference to trade setup dashed lines
+        let reviewSession = null;
+        let activeTradeIdx = 0;
+        let reviewViewMode = (paramView === 'all') ? 'all' : 'single';
+        let isReviewMode = false;
+        let showResonance = false;
+        let isReviewDrawerOpen = window.innerWidth >= 1280;
+        let userToggledDrawer = false;
+
+        // Track series, price lines & zoom timers separately so toggles never clobber each other
         const tradeLineSeriesList = { '5k': [], '15k': [], '60k': [], '1d': [] };
         const tradeSMCSeriesList = { '5k': [], '15k': [], '60k': [], '1d': [] };
+        const reviewPriceLines = { '5k': [], '15k': [], '60k': [], '1d': [] };
+        const resonanceSeriesList = { '5k': [], '15k': [], '60k': [], '1d': [] };
+        const resonancePriceLines = { '5k': [], '15k': [], '60k': [], '1d': [] };
+        const zoomTimers = { '5k': null, '15k': null, '60k': null, '1d': null };
+
+        function scheduleChartZoom(key, fn) {
+            if (zoomTimers[key]) {
+                clearTimeout(zoomTimers[key]);
+                zoomTimers[key] = null;
+            }
+            zoomTimers[key] = setTimeout(() => {
+                zoomTimers[key] = null;
+                fn();
+            }, 50);
+        }
+
+        function escapeHtml(val) {
+            return String(val ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function _parseOptionalNum(val) {
+            if (val === null || val === undefined || val === '') return null;
+            const n = parseFloat(val);
+            return Number.isFinite(n) ? n : null;
+        }
+
+        function hydrateReviewSession(pageCode) {
+            let loaded = null;
+            if (paramReviewId) {
+                try {
+                    const raw = localStorage.getItem(`ob_backtest_review_${paramReviewId}`);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && Array.isArray(parsed.trades) && parsed.trades.length > 0 &&
+                            String(parsed.code || '').toUpperCase() === pageCode) {
+                            loaded = parsed;
+                        }
+                    }
+                } catch (err) {
+                    console.warn('讀取覆盤 session 失敗:', err);
+                }
+            }
+            if (!loaded && (paramReviewId || paramView === 'all')) {
+                try {
+                    const rawLatest = localStorage.getItem('ob_backtest_review_latest');
+                    if (rawLatest) {
+                        const parsed = JSON.parse(rawLatest);
+                        if (parsed && Array.isArray(parsed.trades) && parsed.trades.length > 0 &&
+                            String(parsed.code || '').toUpperCase() === pageCode) {
+                            loaded = parsed;
+                        }
+                    }
+                } catch (err) {
+                    console.warn('讀取最新覆盤 session 失敗:', err);
+                }
+            }
+
+            if (loaded) {
+                reviewSession = loaded;
+                const parsedIdx = paramTradeIdx !== null ? parseInt(paramTradeIdx, 10) : (loaded.trades.length - 1);
+                activeTradeIdx = (Number.isInteger(parsedIdx) && parsedIdx >= 0 && parsedIdx < loaded.trades.length)
+                    ? parsedIdx
+                    : loaded.trades.length - 1;
+                isReviewMode = true;
+                syncActiveTradeFields();
+            } else if (tradeEntryTime) {
+                // Backward-compatible standalone URL fallback
+                const slVal = _parseOptionalNum(urlParams.get('sl'));
+                const tp1Val = _parseOptionalNum(urlParams.get('tp1'));
+                const tp2Val = _parseOptionalNum(urlParams.get('tp2'));
+                const pnlVal = _parseOptionalNum(urlParams.get('pnl'));
+                const pnlPctVal = _parseOptionalNum(urlParams.get('pnlPct'));
+                const tp1TimeVal = urlParams.get('tp1Time') || null;
+                const gradeVal = urlParams.get('grade') || '';
+                const sigVal = urlParams.get('signal') || (gradeVal ? `${gradeVal}` : '');
+                const paVal = urlParams.get('pa') || '';
+                const dirVal = urlParams.get('dir') || 'LONG';
+                const exitReasonVal = urlParams.get('exitReason') || '';
+                reviewSession = {
+                    id: 'url',
+                    code: pageCode,
+                    start_date: null,
+                    end_date: null,
+                    strategy_mode: (gradeVal === 'S+' || gradeVal === 'A') ? 'resonance' : 'manual',
+                    trades: [{
+                        trade_no: 1,
+                        direction: dirVal,
+                        trigger_tf: tradeTf || '15k',
+                        signal_grade: gradeVal,
+                        signal_label: sigVal,
+                        pa_type: paVal,
+                        entry_time: tradeEntryTime,
+                        entry_price: tradeEntryPrice,
+                        exit_time: tradeExitTime,
+                        exit_price: tradeExitPrice,
+                        sl_price: slVal,
+                        tp1_price: tp1Val,
+                        tp2_price: tp2Val,
+                        tp1_hit: !!tp1TimeVal || exitReasonVal.includes('TP1'),
+                        tp1_time: tp1TimeVal,
+                        tp2_hit: exitReasonVal.includes('TP2'),
+                        exit_reason: exitReasonVal,
+                        pnl: pnlVal,
+                        pnl_pct: pnlPctVal,
+                        resonance_ctx: null,
+                    }],
+                };
+                activeTradeIdx = 0;
+                reviewViewMode = 'single';
+                isReviewMode = true;
+                syncActiveTradeFields();
+            }
+
+            if (isReviewMode) {
+                const activeTrade = getActiveReviewTrade();
+                const isResonanceTrade = !!(
+                    (reviewSession && reviewSession.strategy_mode === 'resonance') ||
+                    (activeTrade && (activeTrade.signal_grade === 'S+' || activeTrade.signal_grade === 'A'))
+                );
+                if (isResonanceTrade) {
+                    showResonance = true;
+                }
+            }
+            syncBackToBacktestLink(pageCode);
+            syncReviewContextUI();
+        }
+
+        function syncBackToBacktestLink(pageCode) {
+            const btn = document.getElementById('btn-back-to-backtest');
+            if (!btn) return;
+            const qp = new URLSearchParams();
+            if (pageCode && pageCode !== 'CHART') {
+                qp.set('code', pageCode);
+            }
+            if (reviewSession && ['resonance', 'left_poi', 'right_confirm'].includes(reviewSession.strategy_mode)) {
+                qp.set('mode', reviewSession.strategy_mode);
+            }
+            const qs = qp.toString();
+            btn.href = qs ? `/backtest?${qs}` : '/backtest';
+        }
+
+        function syncReviewDrawerUI() {
+            const drawer = document.getElementById('review-detail-drawer');
+            const btn = document.getElementById('btn-review-details');
+            const shouldOpen = !!(isReviewMode && isReviewDrawerOpen);
+            if (drawer) {
+                drawer.classList.toggle('open', shouldOpen);
+            }
+            if (btn) {
+                btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+                btn.classList.toggle('active', shouldOpen);
+            }
+        }
+
+        function syncReviewContextUI() {
+            document.body.classList.toggle('is-review-mode', !!isReviewMode);
+            if (!userToggledDrawer) {
+                isReviewDrawerOpen = window.innerWidth >= 1280;
+            }
+            syncReviewDrawerUI();
+        }
+
+        function toggleReviewDrawer(forceState) {
+            if (!isReviewMode) return;
+            userToggledDrawer = true;
+            isReviewDrawerOpen = (typeof forceState === 'boolean') ? forceState : !isReviewDrawerOpen;
+            syncReviewDrawerUI();
+            resizeAllCharts();
+        }
+
+        function updateReviewUrlState() {
+            if (!isReviewMode || !reviewSession) return;
+            try {
+                const url = new URL(window.location.href);
+                const qp = url.searchParams;
+                if (reviewSession.id && reviewSession.id !== 'url') {
+                    qp.set('reviewId', String(reviewSession.id));
+                }
+                qp.set('view', reviewViewMode);
+                qp.set('tradeIdx', String(activeTradeIdx));
+
+                const t = getActiveReviewTrade();
+                if (t) {
+                    const tfRaw = String(t.trigger_tf || '').toLowerCase();
+                    const chartTf = ['5k', '15k', '60k', '1d'].includes(tfRaw) ? tfRaw : (tfRaw.includes('15k') ? '15k' : (tradeTf || '15k'));
+                    const paramMap = {
+                        entryTime: t.entry_time,
+                        exitTime: t.exit_time,
+                        entryPrice: t.entry_price,
+                        exitPrice: t.exit_price,
+                        sl: t.sl_price,
+                        tp1: t.tp1_price,
+                        tp2: t.tp2_price,
+                        tp1Time: t.tp1_time,
+                        grade: t.signal_grade,
+                        signal: t.signal_label,
+                        pa: t.pa_type,
+                        dir: t.direction,
+                        exitReason: t.exit_reason,
+                        pnl: t.pnl,
+                        pnlPct: t.pnl_pct,
+                        tf: chartTf,
+                    };
+                    Object.entries(paramMap).forEach(([k, v]) => {
+                        if (v === null || v === undefined || v === '') {
+                            qp.delete(k);
+                        } else {
+                            qp.set(k, String(v));
+                        }
+                    });
+                }
+                window.history.replaceState(null, '', `${url.pathname}?${qp.toString()}${url.hash}`);
+            } catch (err) {
+                console.warn('更新覆盤 URL 狀態失敗:', err);
+            }
+        }
+
+        function syncTfFocusButtons(maximizedKey = null) {
+            const group = document.getElementById('tf-focus-group');
+            if (!group) return;
+            const activeVal = maximizedKey || 'grid';
+            group.querySelectorAll('.review-seg-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tf === activeVal);
+            });
+        }
+
+        function focusTimeframe(target) {
+            const grid = document.getElementById('chart-grid-container');
+            if (!grid) return;
+            if (target === 'grid') {
+                if (grid.classList.contains('maximized')) {
+                    document.querySelectorAll('.chart-card-mini').forEach(c => c.classList.remove('is-maximized'));
+                    document.querySelectorAll('.btn-max i').forEach(icon => { icon.className = 'fa-solid fa-expand'; });
+                    grid.classList.remove('maximized');
+                    resizeAllCharts();
+                }
+                syncTfFocusButtons(null);
+                return;
+            }
+            if (!chartKeys.includes(target)) return;
+            const card = document.getElementById(`chart-card-${target}`);
+            if (card && !card.classList.contains('is-maximized')) {
+                toggleMaximize(target);
+            } else {
+                syncTfFocusButtons(target);
+            }
+        }
+
+        function syncActiveTradeTfBadges(trade) {
+            const activeTfs = new Set();
+            if (isReviewMode && trade && trade.trigger_tf) {
+                const raw = String(trade.trigger_tf).toLowerCase();
+                if (raw.includes('5k') || raw.includes('5m')) activeTfs.add('5k');
+                if (raw.includes('15k') || raw.includes('15m')) activeTfs.add('15k');
+                if (raw.includes('60k') || raw.includes('60m')) activeTfs.add('60k');
+                if (raw.includes('1d') || raw.includes('日')) activeTfs.add('1d');
+            }
+            chartKeys.forEach(key => {
+                const card = document.getElementById(`chart-card-${key}`);
+                const badge = document.getElementById(`tf-badge-${key}`);
+                const isActive = activeTfs.has(key);
+                if (card) card.classList.toggle('is-active-tf', isActive);
+                if (badge) badge.style.display = isActive ? 'inline-flex' : 'none';
+            });
+        }
+
+        function renderReviewDrawer() {
+            const planEl = document.getElementById('drawer-trade-plan');
+            const ctxEl = document.getElementById('drawer-resonance-ctx');
+            if (!planEl || !ctxEl) return;
+
+            const t = getActiveReviewTrade();
+            if (!isReviewMode || !t) {
+                planEl.innerHTML = '';
+                ctxEl.innerHTML = '';
+                return;
+            }
+
+            const fmtPrice = (v, d = 2) => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v).toFixed(d) : '--';
+            const isShort = t.direction === 'SHORT';
+            const dirLabel = isShort ? '<span style="color:#fb7185;">做空 (SHORT)</span>' : '<span style="color:#a3e635;">做多 (LONG)</span>';
+            const gradeStr = t.signal_grade === 'S+' ? '⭐ S+' : (t.signal_grade === 'A' ? '💎 A' : (escapeHtml(t.signal_label) || '--'));
+            const lotsStr = (t.lots !== null && t.lots !== undefined && Number.isFinite(Number(t.lots))) ? `${t.lots} 張` : '--';
+
+            let rrStr = '--';
+            const ep = _parseOptionalNum(t.entry_price);
+            const sl = _parseOptionalNum(t.sl_price);
+            const xp = _parseOptionalNum(t.exit_price);
+            if (ep !== null && sl !== null) {
+                const risk = isShort ? (sl - ep) : (ep - sl);
+                if (risk > 0) {
+                    const tp1 = _parseOptionalNum(t.tp1_price);
+                    const tp2 = _parseOptionalNum(t.tp2_price);
+                    const p1 = tp1 !== null ? ((isShort ? (ep - tp1) : (tp1 - ep)) / risk).toFixed(1) : '--';
+                    const p2 = tp2 !== null ? ((isShort ? (ep - tp2) : (tp2 - ep)) / risk).toFixed(1) : '--';
+                    const realized = xp !== null ? ((isShort ? (ep - xp) : (xp - ep)) / risk).toFixed(2) : '--';
+                    rrStr = `計畫 1:${p1} / 1:${p2} · 實現 ${realized}R`;
+                }
+            }
+
+            let pnlHtml = '--';
+            if (t.pnl_pct !== null && t.pnl_pct !== undefined && Number.isFinite(Number(t.pnl_pct))) {
+                const isWin = (t.pnl !== null && t.pnl !== undefined) ? Number(t.pnl) > 0 : Number(t.pnl_pct) > 0;
+                const color = isWin ? '#00e676' : '#ff4d79';
+                const sign = Number(t.pnl_pct) > 0 ? '+' : '';
+                const amt = (t.pnl !== null && t.pnl !== undefined && Number.isFinite(Number(t.pnl)))
+                    ? `${Number(t.pnl) > 0 ? '+' : ''}${Math.round(Number(t.pnl)).toLocaleString('zh-TW')}元 `
+                    : '';
+                pnlHtml = `<span style="color:${color};">${amt}(${sign}${Number(t.pnl_pct).toFixed(2)}%)</span>`;
+            }
+
+            const tp1Txt = t.tp1_price !== null && t.tp1_price !== undefined
+                ? `${fmtPrice(t.tp1_price, 1)}${t.tp1_hit ? ' ✓' : ''}${t.tp1_time ? ` (${escapeHtml(String(t.tp1_time).substring(5, 16))})` : ''}`
+                : '--';
+            const tp2Txt = t.tp2_price !== null && t.tp2_price !== undefined
+                ? `${fmtPrice(t.tp2_price, 1)}${t.tp2_hit ? ' ✓' : ''}`
+                : '--';
+
+            planEl.innerHTML = `
+                <div class="drawer-section-title"><i class="fa-solid fa-crosshairs"></i> 交易計畫與風控 (#${escapeHtml(t.trade_no || (activeTradeIdx + 1))})</div>
+                <div class="drawer-kv-row"><span class="drawer-k">方向 / 評級</span><span class="drawer-v">${dirLabel} · ${gradeStr}</span></div>
+                <div class="drawer-kv-row"><span class="drawer-k">週期 / 型態</span><span class="drawer-v">${escapeHtml(t.trigger_tf || '--')} · ${escapeHtml(t.pa_type || '--')}</span></div>
+                <div class="drawer-kv-row"><span class="drawer-k">進場</span><span class="drawer-v">${escapeHtml(t.entry_time ? String(t.entry_time).substring(5, 16) : '--')} @ ${fmtPrice(t.entry_price)}</span></div>
+                <div class="drawer-kv-row"><span class="drawer-k">出場</span><span class="drawer-v">${escapeHtml(t.exit_time ? String(t.exit_time).substring(5, 16) : '--')} @ ${fmtPrice(t.exit_price)}</span></div>
+                <div class="drawer-kv-row"><span class="drawer-k">出場原因 / 張數</span><span class="drawer-v">${escapeHtml(t.exit_reason || '--')} · ${lotsStr}</span></div>
+                <div class="drawer-kv-row"><span class="drawer-k">SL 停損</span><span class="drawer-v" style="color:#fb7185;">${fmtPrice(t.sl_price, 1)}</span></div>
+                <div class="drawer-kv-row"><span class="drawer-k">TP1</span><span class="drawer-v" style="color:#fbbf24;">${tp1Txt}</span></div>
+                <div class="drawer-kv-row"><span class="drawer-k">TP2</span><span class="drawer-v" style="color:#a3e635;">${tp2Txt}</span></div>
+                <div class="drawer-kv-row"><span class="drawer-k">盈虧比</span><span class="drawer-v">${rrStr}</span></div>
+                <div class="drawer-kv-row"><span class="drawer-k">淨損益</span><span class="drawer-v">${pnlHtml}</span></div>
+            `;
+
+            const rc = t.resonance_ctx;
+            if (rc && typeof rc === 'object') {
+                ctxEl.innerHTML = `
+                    <div class="drawer-section-title"><i class="fa-solid fa-layer-group" style="color:#a78bfa;"></i> 共振結構檢核</div>
+                    <div class="drawer-ctx-badges">
+                        <span class="ctx-badge ${rc.is_in_discount ? 'ok' : ''}">DR 折價區 ${rc.is_in_discount ? '✓' : '—'}</span>
+                        <span class="ctx-badge ${rc.is_dr_sweep ? 'ok' : ''}">DR SSL 掃蕩 ${rc.is_dr_sweep ? '✓' : '—'}</span>
+                        <span class="ctx-badge ${rc.is_ob_touch ? 'ok' : ''}">OB 觸及 ${rc.is_ob_touch ? '✓' : '—'}</span>
+                    </div>
+                    <div class="drawer-kv-row"><span class="drawer-k">60K EMA20 / 50</span><span class="drawer-v">${fmtPrice(rc.ema20_60k)} / ${fmtPrice(rc.ema50_60k)}</span></div>
+                    <div class="drawer-kv-row"><span class="drawer-k">DR Low / Mid / High</span><span class="drawer-v">${fmtPrice(rc.dr_low, 1)} / ${fmtPrice(rc.dr_mid, 1)} / ${fmtPrice(rc.dr_high, 1)}</span></div>
+                    <div class="drawer-kv-row"><span class="drawer-k">15K EMA20</span><span class="drawer-v">${fmtPrice(rc.ema20_15k)}</span></div>
+                `;
+            } else {
+                ctxEl.innerHTML = `
+                    <div class="drawer-section-title"><i class="fa-solid fa-layer-group" style="color:#a78bfa;"></i> 共振結構檢核</div>
+                    <div style="font-size:0.72rem; color:var(--text-secondary); line-height:1.45;">無共振快照明細（僅顯示價位與線圖）</div>
+                `;
+            }
+        }
+
+        function getActiveReviewTrade() {
+            if (!reviewSession || !Array.isArray(reviewSession.trades) || reviewSession.trades.length === 0) {
+                return null;
+            }
+            const idx = Math.max(0, Math.min(activeTradeIdx, reviewSession.trades.length - 1));
+            return reviewSession.trades[idx];
+        }
+
+        function syncActiveTradeFields() {
+            const t = getActiveReviewTrade();
+            if (!t) return;
+            tradeEntryTime = t.entry_time || null;
+            tradeExitTime = t.exit_time || null;
+            tradeEntryPrice = (t.entry_price !== null && t.entry_price !== undefined) ? Number(t.entry_price) : null;
+            tradeExitPrice = (t.exit_price !== null && t.exit_price !== undefined) ? Number(t.exit_price) : null;
+            tradeTf = t.trigger_tf || tradeTf || '15k';
+        }
+
+        function _gradeBadgeIcon(grade) {
+            if (grade === 'S+') return '⭐ S+';
+            if (grade === 'A') return '💎 A';
+            return grade || '訊號';
+        }
+
+        function renderReviewBanner() {
+            const banner = document.getElementById('review-banner');
+            const grid = document.getElementById('chart-grid-container');
+            if (!banner || !grid) return;
+
+            if (!isReviewMode || !reviewSession || !reviewSession.trades || reviewSession.trades.length === 0) {
+                banner.classList.remove('active');
+                grid.classList.remove('has-review-banner');
+                syncActiveTradeTfBadges(null);
+                syncReviewContextUI();
+                renderReviewDrawer();
+                return;
+            }
+
+            banner.classList.add('active');
+            grid.classList.add('has-review-banner');
+            syncReviewContextUI();
+
+            const btnSingle = document.getElementById('btn-view-single');
+            const btnAll = document.getElementById('btn-view-all');
+            if (btnSingle) btnSingle.classList.toggle('active', reviewViewMode === 'single');
+            if (btnAll) {
+                btnAll.classList.toggle('active', reviewViewMode === 'all');
+                btnAll.disabled = reviewSession.trades.length <= 1 && !reviewSession.start_date;
+            }
+
+            const trades = reviewSession.trades;
+            const prevBtn = document.getElementById('btn-prev-trade');
+            const nextBtn = document.getElementById('btn-next-trade');
+            if (prevBtn) prevBtn.disabled = activeTradeIdx <= 0;
+            if (nextBtn) nextBtn.disabled = activeTradeIdx >= trades.length - 1;
+
+            const counterEl = document.getElementById('review-trade-counter');
+            if (counterEl) {
+                counterEl.textContent = `${activeTradeIdx + 1} / ${trades.length}`;
+            }
+
+            const sel = document.getElementById('review-trade-select');
+            if (sel) {
+                sel.innerHTML = '';
+                trades.forEach((t, idx) => {
+                    const opt = document.createElement('option');
+                    opt.value = String(idx);
+                    const dateShort = t.entry_time ? t.entry_time.substring(5, 16) : '';
+                    const pctStr = (t.pnl_pct !== null && t.pnl_pct !== undefined && Number.isFinite(Number(t.pnl_pct)))
+                        ? `${Number(t.pnl_pct) >= 0 ? '+' : ''}${Number(t.pnl_pct).toFixed(2)}%`
+                        : '';
+                    const gIcon = t.signal_grade === 'S+' ? '⭐ S+' : (t.signal_grade === 'A' ? '💎 A' : (t.signal_label || ''));
+                    const paShort = t.pa_type && !String(gIcon).includes(t.pa_type) ? ` ${t.pa_type}` : '';
+                    opt.textContent = `#${t.trade_no || (idx + 1)} ${gIcon}${paShort} · ${dateShort} ${pctStr}`.trim();
+                    if (idx === activeTradeIdx) opt.selected = true;
+                    sel.appendChild(opt);
+                });
+            }
+
+            const t = getActiveReviewTrade();
+            syncActiveTradeTfBadges(t);
+            renderReviewDrawer();
+
+            const pills = document.getElementById('review-summary-pills');
+            if (pills && t) {
+                const items = [];
+                if (t.signal_grade === 'S+') {
+                    items.push(`<span class="review-pill splus">⭐ S+ ${escapeHtml(t.pa_type || '')}</span>`);
+                } else if (t.signal_grade === 'A') {
+                    items.push(`<span class="review-pill grade-a">💎 A ${escapeHtml(t.pa_type || '')}</span>`);
+                } else if (t.signal_label) {
+                    items.push(`<span class="review-pill">${escapeHtml(t.signal_label)}</span>`);
+                }
+
+                if (t.entry_price !== null && t.exit_price !== null) {
+                    items.push(`<span class="review-pill levels">${Number(t.entry_price).toFixed(2)} → ${Number(t.exit_price).toFixed(2)}</span>`);
+                }
+                const lvParts = [];
+                if (t.sl_price !== null && t.sl_price !== undefined) lvParts.push(`SL ${Number(t.sl_price).toFixed(1)}`);
+                if (t.tp1_price !== null && t.tp1_price !== undefined) lvParts.push(`TP1 ${Number(t.tp1_price).toFixed(1)}`);
+                if (t.tp2_price !== null && t.tp2_price !== undefined) lvParts.push(`TP2 ${Number(t.tp2_price).toFixed(1)}`);
+                if (lvParts.length > 0) {
+                    items.push(`<span class="review-pill levels">${lvParts.join(' · ')}</span>`);
+                }
+                if (t.exit_reason) {
+                    items.push(`<span class="review-pill">${escapeHtml(t.exit_reason)}</span>`);
+                }
+                if (t.pnl_pct !== null && t.pnl_pct !== undefined && Number.isFinite(Number(t.pnl_pct))) {
+                    const isWin = (t.pnl !== null && t.pnl !== undefined) ? Number(t.pnl) > 0 : Number(t.pnl_pct) > 0;
+                    const sign = Number(t.pnl_pct) > 0 ? '+' : '';
+                    const pnlTxt = (t.pnl !== null && t.pnl !== undefined && Number.isFinite(Number(t.pnl)))
+                        ? `${Number(t.pnl) > 0 ? '+' : ''}${Math.round(Number(t.pnl)).toLocaleString('zh-TW')}元 `
+                        : '';
+                    items.push(`<span class="review-pill ${isWin ? 'win' : 'loss'}">${pnlTxt}(${sign}${Number(t.pnl_pct).toFixed(2)}%)</span>`);
+                }
+                pills.innerHTML = items.join('');
+            }
+        }
 
         // [標準轉換] 將台北 Naive 時間字串，轉換為該時刻在台北 (UTC+8) 的標準 Unix 時間戳（秒）
         function getCorrectedUnixTimestamp(timeStr) {
@@ -1009,32 +2009,388 @@
             return bestIdx;
         }
 
-        // Render trade setup markers and dashed line for backtest review
-        function drawTradeSetup(key, kbars) {
-            clearSMCIndicators(key);
+        // Clear review-specific price lines & series
+        function clearReviewOverlays(key) {
+            const chart = charts[key];
+            const series = candleSeriesList[key];
+            if (chart) {
+                (tradeLineSeriesList[key] || []).forEach(s => { try { chart.removeSeries(s); } catch (e) {} });
+                (tradeSMCSeriesList[key] || []).forEach(s => { try { chart.removeSeries(s); } catch (e) {} });
+            }
+            tradeLineSeriesList[key] = [];
+            tradeSMCSeriesList[key] = [];
+            if (series) {
+                (reviewPriceLines[key] || []).forEach(pl => { try { series.removePriceLine(pl); } catch (e) {} });
+                try { series.setMarkers([]); } catch (e) {}
+            }
+            reviewPriceLines[key] = [];
+        }
 
-            if (!tradeEntryTime || !tradeExitTime || kbars.length === 0) return;
+        function clearResonanceOverlays(key) {
+            const chart = charts[key];
+            const series = candleSeriesList[key];
+            if (chart) {
+                (resonanceSeriesList[key] || []).forEach(s => { try { chart.removeSeries(s); } catch (e) {} });
+            }
+            resonanceSeriesList[key] = [];
+            if (series) {
+                (resonancePriceLines[key] || []).forEach(pl => { try { series.removePriceLine(pl); } catch (e) {} });
+            }
+            resonancePriceLines[key] = [];
+        }
+
+        // Exact ewm(span, adjust=False).mean()
+        function computeEMA(kbars, span) {
+            if (!kbars || kbars.length === 0) return [];
+            const k = 2 / (span + 1);
+            const out = [];
+            let ema = kbars[0].close;
+            for (let i = 0; i < kbars.length; i++) {
+                const c = kbars[i].close;
+                if (!Number.isFinite(c)) continue;
+                ema = i === 0 ? c : (c * k + ema * (1 - k));
+                out.push({ time: kbars[i].time, value: ema });
+            }
+            return out;
+        }
+
+        // Strictly causal 3-bar swing Dealing Range computed from 60K bars
+        function computeCausalDealingRange60k(kbars, w = 3) {
+            if (!kbars || kbars.length < (w * 2 + 1)) return null;
+            let lastSH = null;
+            let lastSL = null;
+            for (let i = w; i < kbars.length - w; i++) {
+                let isSH = true;
+                let isSL = true;
+                for (let off = 1; off <= w; off++) {
+                    if (kbars[i - off].high >= kbars[i].high || kbars[i + off].high > kbars[i].high) isSH = false;
+                    if (kbars[i - off].low <= kbars[i].low || kbars[i + off].low < kbars[i].low) isSL = false;
+                }
+                if (isSH) lastSH = kbars[i].high;
+                if (isSL) lastSL = kbars[i].low;
+            }
+            if (lastSH !== null && lastSL !== null && lastSH > lastSL) {
+                return { dr_high: lastSH, dr_low: lastSL, dr_mid: (lastSH + lastSL) / 2 };
+            }
+            return null;
+        }
+
+        // Draw 60M EMA20/EMA50 + DR 50% Discount Zone & 15M EMA20
+        function drawResonanceOverlays(key, kbars) {
+            clearResonanceOverlays(key);
+            if (!showResonance || !kbars || kbars.length < 2) return;
 
             const chart = charts[key];
             const candleSeries = candleSeriesList[key];
             if (!chart || !candleSeries) return;
 
-            // 1. Convert entry and exit times to Unix timestamps
-            const tEntry = getCorrectedUnixTimestamp(tradeEntryTime);
-            const tExit = getCorrectedUnixTimestamp(tradeExitTime);
-
-            // 2. Find indices in kbars data using nearest matching logic
-            const entryIdx = findNearestBarIndex(kbars, tEntry);
-            const exitIdx = findNearestBarIndex(kbars, tExit);
-
-            // 3. Out-of-bounds safety check
-            if (entryIdx === -1) {
+            if (key === '15k') {
+                const ema20Data = computeEMA(kbars, 20);
+                if (ema20Data.length > 0) {
+                    const ema20Series = chart.addLineSeries({
+                        color: '#22d3ee',
+                        lineWidth: 1.5,
+                        crosshairMarkerVisible: false,
+                        lastValueVisible: false,
+                        priceLineVisible: false,
+                        title: 'EMA20',
+                    });
+                    ema20Series.setData(ema20Data);
+                    resonanceSeriesList[key].push(ema20Series);
+                }
                 return;
             }
 
+            if (key === '60k') {
+                const ema20Data = computeEMA(kbars, 20);
+                if (ema20Data.length > 0) {
+                    const s20 = chart.addLineSeries({
+                        color: '#22d3ee',
+                        lineWidth: 1.5,
+                        crosshairMarkerVisible: false,
+                        lastValueVisible: false,
+                        priceLineVisible: false,
+                        title: 'EMA20',
+                    });
+                    s20.setData(ema20Data);
+                    resonanceSeriesList[key].push(s20);
+                }
+
+                const ema50Data = computeEMA(kbars, 50);
+                if (ema50Data.length > 0) {
+                    const s50 = chart.addLineSeries({
+                        color: '#fb923c',
+                        lineWidth: 1.5,
+                        lineStyle: LightweightCharts.LineStyle.Dashed,
+                        crosshairMarkerVisible: false,
+                        lastValueVisible: false,
+                        priceLineVisible: false,
+                        title: 'EMA50',
+                    });
+                    s50.setData(ema50Data);
+                    resonanceSeriesList[key].push(s50);
+                }
+
+                // Resolve DR source priority: active trade ctx (single) > live backendHighWinrate > causal 60K swing
+                let dr = null;
+                const activeTrade = getActiveReviewTrade();
+                if (isReviewMode && reviewViewMode === 'single' && activeTrade && activeTrade.resonance_ctx) {
+                    const rc = activeTrade.resonance_ctx;
+                    if (rc.dr_high > rc.dr_low && Number.isFinite(rc.dr_mid)) {
+                        dr = { dr_high: rc.dr_high, dr_mid: rc.dr_mid, dr_low: rc.dr_low };
+                    }
+                }
+                if (!dr && !isReviewMode && backendHighWinrate &&
+                    backendHighWinrate.dr_high > backendHighWinrate.dr_low &&
+                    Number.isFinite(backendHighWinrate.dr_mid)) {
+                    dr = {
+                        dr_high: backendHighWinrate.dr_high,
+                        dr_mid: backendHighWinrate.dr_mid,
+                        dr_low: backendHighWinrate.dr_low,
+                    };
+                }
+                if (!dr) {
+                    dr = computeCausalDealingRange60k(kbars, 3);
+                }
+
+                if (dr && dr.dr_high > dr.dr_low && Number.isFinite(dr.dr_mid)) {
+                    const firstT = kbars[0].time;
+                    const lastT = kbars[kbars.length - 1].time;
+                    if (firstT < lastT) {
+                        const tint = chart.addBaselineSeries({
+                            baseValue: { type: 'price', price: Number(dr.dr_mid) },
+                            topFillColor1: 'transparent',
+                            topFillColor2: 'transparent',
+                            topLineColor: 'transparent',
+                            bottomFillColor1: 'rgba(167, 139, 250, 0.11)',
+                            bottomFillColor2: 'rgba(167, 139, 250, 0.04)',
+                            bottomLineColor: 'rgba(167, 139, 250, 0.35)',
+                            lineWidth: 1,
+                            lineStyle: LightweightCharts.LineStyle.Dotted,
+                            crosshairMarkerVisible: false,
+                            lastValueVisible: false,
+                            priceLineVisible: false,
+                        });
+                        tint.setData([
+                            { time: firstT, value: Number(dr.dr_low) },
+                            { time: lastT, value: Number(dr.dr_low) },
+                        ]);
+                        resonanceSeriesList[key].push(tint);
+                    }
+
+                    const plMid = candleSeries.createPriceLine({
+                        price: Number(dr.dr_mid),
+                        color: '#a78bfa',
+                        lineWidth: 1,
+                        lineStyle: LightweightCharts.LineStyle.Dashed,
+                        axisLabelVisible: true,
+                        title: 'DR50%',
+                    });
+                    const plLow = candleSeries.createPriceLine({
+                        price: Number(dr.dr_low),
+                        color: 'rgba(167, 139, 250, 0.7)',
+                        lineWidth: 1,
+                        lineStyle: LightweightCharts.LineStyle.Dotted,
+                        axisLabelVisible: true,
+                        title: 'DR低',
+                    });
+                    resonancePriceLines[key].push(plMid, plLow);
+                }
+            }
+        }
+
+        function _addReviewPriceLine(key, price, color, lineStyle, lineWidth, title) {
+            const series = candleSeriesList[key];
+            if (!series || price === null || price === undefined || !Number.isFinite(Number(price)) || Number(price) <= 0) return;
+            const pl = series.createPriceLine({
+                price: Number(price),
+                color: color,
+                lineWidth: lineWidth,
+                lineStyle: lineStyle,
+                axisLabelVisible: true,
+                title: title,
+            });
+            reviewPriceLines[key].push(pl);
+        }
+
+        function _drawActiveTradeRiskLinesAndTrack(key, kbars, trade) {
+            if (!trade) return;
+            const dirTag = trade.direction === 'SHORT' ? '空' : '多';
+            const gradeTag = trade.signal_grade === 'S+' ? '⭐S+ ' : (trade.signal_grade === 'A' ? '💎A ' : '');
+
+            _addReviewPriceLine(key, trade.entry_price, '#38bdf8', LightweightCharts.LineStyle.Solid, 2, `${gradeTag}進場(${dirTag})`);
+            _addReviewPriceLine(key, trade.sl_price, '#fb7185', LightweightCharts.LineStyle.Dashed, 1, 'SL');
+            _addReviewPriceLine(key, trade.tp1_price, '#fbbf24', LightweightCharts.LineStyle.Dashed, 1, trade.tp1_hit ? 'TP1 ✓' : 'TP1');
+            _addReviewPriceLine(key, trade.tp2_price, '#a3e635', LightweightCharts.LineStyle.Dotted, 1, trade.tp2_hit ? 'TP2 ✓' : 'TP2');
+
+            if (!trade.entry_time || !trade.exit_time || kbars.length === 0) return;
+            const tEntry = getCorrectedUnixTimestamp(trade.entry_time);
+            const tExit = getCorrectedUnixTimestamp(trade.exit_time);
+            const entryIdx = findNearestBarIndex(kbars, tEntry);
+            const exitIdx = findNearestBarIndex(kbars, tExit);
+
+            if (entryIdx !== -1 && exitIdx !== -1 && exitIdx >= entryIdx &&
+                trade.entry_price !== null && trade.exit_price !== null) {
+                const entryBarTime = kbars[entryIdx].time;
+                const exitBarTime = kbars[exitIdx].time;
+                const isWin = (trade.pnl !== null && trade.pnl !== undefined) ? Number(trade.pnl) > 0 : (Number(trade.exit_price) >= Number(trade.entry_price));
+                const trackColor = (trade.pnl === null || trade.pnl === undefined) ? '#c084fc' : (isWin ? '#e2e8f0' : '#c084fc');
+                const lineSeries = charts[key].addLineSeries({
+                    color: trackColor,
+                    lineWidth: 2,
+                    lineStyle: LightweightCharts.LineStyle.Dashed,
+                    crosshairMarkerVisible: false,
+                    lastValueVisible: false,
+                    priceLineVisible: false,
+                });
+                if (entryBarTime === exitBarTime) {
+                    lineSeries.setData([{ time: entryBarTime, value: Number(trade.entry_price) }]);
+                } else {
+                    lineSeries.setData([
+                        { time: entryBarTime, value: Number(trade.entry_price) },
+                        { time: exitBarTime, value: Number(trade.exit_price) },
+                    ]);
+                }
+                tradeLineSeriesList[key].push(lineSeries);
+            }
+        }
+
+        function _applySingleTradeZoom(key, kbars, trade) {
+            const chart = charts[key];
+            if (!chart || !trade || !trade.entry_time || kbars.length === 0) return;
+            const tEntry = getCorrectedUnixTimestamp(trade.entry_time);
+            const tExit = trade.exit_time ? getCorrectedUnixTimestamp(trade.exit_time) : tEntry;
+            const entryIdx = findNearestBarIndex(kbars, tEntry);
+            const exitIdx = findNearestBarIndex(kbars, tExit);
+            if (entryIdx === -1) return;
+
+            const wideSpanZoom = (exitIdx === -1 || exitIdx < entryIdx);
+            scheduleChartZoom(key, () => {
+                try {
+                    chart.priceScale('right').applyOptions({ autoScale: true });
+                    let startIdx, endIdx;
+                    if (wideSpanZoom) {
+                        startIdx = Math.max(0, entryIdx - 10);
+                        endIdx = Math.min(kbars.length - 1, entryIdx + 50);
+                    } else {
+                        const margin = key === '60k' ? 12 : 25;
+                        startIdx = Math.max(0, entryIdx - margin);
+                        endIdx = Math.min(kbars.length - 1, exitIdx + margin);
+                    }
+                    if (startIdx < endIdx && kbars[startIdx].time < kbars[endIdx].time) {
+                        chart.timeScale().setVisibleRange({
+                            from: kbars[startIdx].time,
+                            to: kbars[endIdx].time,
+                        });
+                    }
+                } catch (err) {
+                    console.error('Failed to zoom chart viewport: ', err);
+                }
+            });
+        }
+
+        function _applyOverviewZoom(key, kbars, firstTradeIdx = null, lastTradeIdx = null) {
+            const chart = charts[key];
+            if (!chart || !reviewSession || !Array.isArray(reviewSession.trades) || kbars.length === 0) return;
+            const activeTrade = getActiveReviewTrade();
+
+            if (firstTradeIdx === null || lastTradeIdx === null) {
+                const firstT = kbars[0].time;
+                const lastT = kbars[kbars.length - 1].time;
+                let fIdx = -1;
+                let lIdx = -1;
+                reviewSession.trades.forEach(t => {
+                    if (t.entry_time) {
+                        const te = getCorrectedUnixTimestamp(t.entry_time);
+                        if (te >= firstT && te <= lastT) {
+                            const ei = findNearestBarIndex(kbars, te);
+                            if (ei !== -1) {
+                                if (fIdx === -1 || ei < fIdx) fIdx = ei;
+                                if (ei > lIdx) lIdx = ei;
+                            }
+                        }
+                    }
+                    if (t.exit_time) {
+                        const tx = getCorrectedUnixTimestamp(t.exit_time);
+                        if (tx >= firstT && tx <= lastT) {
+                            const xi = findNearestBarIndex(kbars, tx);
+                            if (xi !== -1 && xi > lIdx) lIdx = xi;
+                        }
+                    }
+                });
+                firstTradeIdx = fIdx;
+                lastTradeIdx = lIdx;
+            }
+
+            scheduleChartZoom(key, () => {
+                try {
+                    chart.priceScale('right').applyOptions({ autoScale: true });
+                    if (key === '5k' && activeTrade && activeTrade.entry_time) {
+                        const tEntry = getCorrectedUnixTimestamp(activeTrade.entry_time);
+                        const tExit = activeTrade.exit_time ? getCorrectedUnixTimestamp(activeTrade.exit_time) : tEntry;
+                        const eIdx = findNearestBarIndex(kbars, tEntry);
+                        const xIdx = findNearestBarIndex(kbars, tExit);
+                        if (eIdx !== -1) {
+                            const startIdx = Math.max(0, eIdx - 25);
+                            const endIdx = Math.min(kbars.length - 1, (xIdx >= eIdx ? xIdx : eIdx) + 25);
+                            if (startIdx < endIdx && kbars[startIdx].time < kbars[endIdx].time) {
+                                chart.timeScale().setVisibleRange({ from: kbars[startIdx].time, to: kbars[endIdx].time });
+                            }
+                        }
+                    } else if (firstTradeIdx !== -1 && lastTradeIdx !== -1) {
+                        const margin = key === '15k' ? 20 : 12;
+                        const startIdx = Math.max(0, firstTradeIdx - margin);
+                        const endIdx = Math.min(kbars.length - 1, lastTradeIdx + margin);
+                        if (startIdx < endIdx && kbars[startIdx].time < kbars[endIdx].time) {
+                            chart.timeScale().setVisibleRange({ from: kbars[startIdx].time, to: kbars[endIdx].time });
+                        }
+                    }
+                } catch (err) {
+                    console.error('Failed to zoom overview viewport:', err);
+                }
+            });
+        }
+
+        function focusActiveTrade() {
+            if (!isReviewMode) return;
+            chartKeys.forEach(key => {
+                const chart = charts[key];
+                const kbars = currentKbarsData[key] || [];
+                if (!chart || kbars.length === 0) return;
+                try {
+                    chart.priceScale('right').applyOptions({ autoScale: true });
+                } catch (e) {}
+                if (reviewViewMode === 'all') {
+                    _applyOverviewZoom(key, kbars);
+                } else if (key === '1d') {
+                    resetChartView('1d');
+                } else {
+                    _applySingleTradeZoom(key, kbars, getActiveReviewTrade());
+                }
+            });
+        }
+
+        // Render single-trade detailed review with Resonance markers, SL/TP1/TP2 lines & TP1 milestone
+        function drawTradeSetup(key, kbars) {
+            clearSMCIndicators(key);
+            clearReviewOverlays(key);
+
+            const trade = getActiveReviewTrade();
+            if (!trade || !trade.entry_time || kbars.length === 0) return;
+
+            const chart = charts[key];
+            const candleSeries = candleSeriesList[key];
+            if (!chart || !candleSeries) return;
+
+            const tEntry = getCorrectedUnixTimestamp(trade.entry_time);
+            const tExit = trade.exit_time ? getCorrectedUnixTimestamp(trade.exit_time) : tEntry;
+            const entryIdx = findNearestBarIndex(kbars, tEntry);
+            const exitIdx = findNearestBarIndex(kbars, tExit);
+
+            if (entryIdx === -1) return;
+
             let finalExitIdx = exitIdx;
             let wideSpanZoom = false;
-
             if (exitIdx === -1 || exitIdx < entryIdx) {
                 finalExitIdx = kbars.length - 1;
                 wideSpanZoom = true;
@@ -1042,20 +2398,19 @@
 
             const rayEnd = kbars[finalExitIdx].time;
 
-            // 4. Time-travel SMC Indicator Calculation
+            // Historical SMC zones up to entry time
             if (showSMC) {
                 const entryBarTime = kbars[entryIdx].time;
                 const sliceKbars = kbars.filter(k => k.time <= entryBarTime);
                 const { fvgs, obs } = calculateSMCIndicators(sliceKbars);
 
-                // Draw historical FVGs (Inception -> exitTime)
                 fvgs.forEach(fvg => {
                     const isBull = fvg.type === 'bullish';
                     const fillColor = isBull ? 'rgba(0, 230, 118, 0.08)' : 'rgba(255, 51, 102, 0.08)';
                     const lineColor = isBull ? 'rgba(0, 230, 118, 0.25)' : 'rgba(255, 51, 102, 0.25)';
-
                     const baseVal = isBull ? fvg.top : fvg.bottom;
                     const fillVal = isBull ? fvg.bottom : fvg.top;
+                    if (fvg.startTime >= rayEnd) return;
 
                     const sFill = chart.addBaselineSeries({
                         baseValue: { type: 'price', price: baseVal },
@@ -1069,25 +2424,22 @@
                         lineStyle: LightweightCharts.LineStyle.Dashed,
                         crosshairMarkerVisible: false,
                         lastValueVisible: false,
-                        priceLineVisible: false
+                        priceLineVisible: false,
                     });
-
                     sFill.setData([
                         { time: fvg.startTime, value: fillVal },
-                        { time: rayEnd, value: fillVal }
+                        { time: rayEnd, value: fillVal },
                     ]);
-
                     tradeSMCSeriesList[key].push(sFill);
                 });
 
-                // Draw historical OBs (Inception -> exitTime)
                 obs.forEach(ob => {
                     const isBull = ob.type === 'bullish';
                     const fillColor = isBull ? 'rgba(0, 230, 118, 0.12)' : 'rgba(255, 51, 102, 0.12)';
                     const lineColor = isBull ? 'rgba(0, 230, 118, 0.45)' : 'rgba(255, 51, 102, 0.45)';
-
                     const baseVal = isBull ? ob.top : ob.bottom;
                     const fillVal = isBull ? ob.bottom : ob.top;
+                    if (ob.startTime >= rayEnd) return;
 
                     const sFill = chart.addBaselineSeries({
                         baseValue: { type: 'price', price: baseVal },
@@ -1101,94 +2453,245 @@
                         lineStyle: LightweightCharts.LineStyle.Solid,
                         crosshairMarkerVisible: false,
                         lastValueVisible: false,
-                        priceLineVisible: false
+                        priceLineVisible: false,
                     });
-
                     sFill.setData([
                         { time: ob.startTime, value: fillVal },
-                        { time: rayEnd, value: fillVal }
+                        { time: rayEnd, value: fillVal },
                     ]);
-
                     tradeSMCSeriesList[key].push(sFill);
                 });
             }
 
-            // 5. Create markers (arrowUp for Buy, arrowDown for Sell)
+            // Build markers & sort strictly chronologically
             const markers = [];
-            const entryBarTime = kbars[entryIdx].time;
-            
-            // Add entry marker
+            const isShort = trade.direction === 'SHORT';
+            const entryColor = trade.signal_grade === 'S+' ? '#fde047' : (trade.signal_grade === 'A' ? '#38bdf8' : '#a3e635');
+            const entryPrefix = trade.signal_grade === 'S+' ? '⭐ S+' : (trade.signal_grade === 'A' ? '💎 A' : (isShort ? '空' : 'Buy'));
+            const paText = (trade.pa_type && !entryPrefix.includes(trade.pa_type)) ? ` ${trade.pa_type}` : '';
+            const epText = (trade.entry_price !== null && trade.entry_price !== undefined) ? ` @ ${Number(trade.entry_price).toFixed(2)}` : '';
+
             markers.push({
-                time: entryBarTime,
-                position: 'belowBar',
-                color: '#00e676', // Neon Green
-                shape: 'arrowUp',
-                text: `Buy @ ${tradeEntryPrice.toFixed(2)}`
+                time: kbars[entryIdx].time,
+                position: isShort ? 'aboveBar' : 'belowBar',
+                color: entryColor,
+                shape: isShort ? 'arrowDown' : 'arrowUp',
+                text: `${entryPrefix}${paText}${epText}`,
             });
 
-            // Add exit marker if it's within bounds
+            if (trade.tp1_hit && trade.tp1_time) {
+                const tTp1 = getCorrectedUnixTimestamp(trade.tp1_time);
+                const tp1Idx = findNearestBarIndex(kbars, tTp1);
+                if (tp1Idx !== -1 && tp1Idx >= entryIdx && tp1Idx <= finalExitIdx) {
+                    const tp1LabelPrice = (trade.tp1_price !== null && trade.tp1_price !== undefined) ? ` @ ${Number(trade.tp1_price).toFixed(1)}` : '';
+                    markers.push({
+                        time: kbars[tp1Idx].time,
+                        position: isShort ? 'belowBar' : 'aboveBar',
+                        color: '#fbbf24',
+                        shape: 'circle',
+                        text: `TP1 減碼${tp1LabelPrice}`,
+                    });
+                }
+            }
+
             if (!wideSpanZoom && exitIdx !== -1) {
-                const exitBarTime = kbars[exitIdx].time;
+                const isWin = (trade.pnl !== null && trade.pnl !== undefined) ? Number(trade.pnl) > 0 : true;
+                const exitLabel = trade.exit_reason || (isShort ? '回補' : 'Sell');
+                const exPText = (trade.exit_price !== null && trade.exit_price !== undefined) ? ` @ ${Number(trade.exit_price).toFixed(2)}` : '';
                 markers.push({
-                    time: exitBarTime,
-                    position: 'aboveBar',
-                    color: '#ff3366', // Neon Red
-                    shape: 'arrowDown',
-                    text: `Sell @ ${tradeExitPrice.toFixed(2)}`
+                    time: kbars[exitIdx].time,
+                    position: isShort ? 'belowBar' : 'aboveBar',
+                    color: isWin ? '#a3e635' : '#fb7185',
+                    shape: isShort ? 'arrowUp' : 'arrowDown',
+                    text: `${exitLabel}${exPText}`,
                 });
             }
 
-            // Set markers on the candlestick series
+            markers.sort((a, b) => a.time - b.time);
             candleSeries.setMarkers(markers);
 
-            // 6. Draw orange dashed track line (only if exit is also within bounds)
-            if (!wideSpanZoom && tradeEntryPrice !== null && tradeExitPrice !== null) {
-                const entryBarTime = kbars[entryIdx].time;
-                const exitBarTime = kbars[exitIdx].time;
-                const lineSeries = chart.addLineSeries({
-                    color: '#ff9800', // Orange
-                    lineWidth: 2,
-                    lineStyle: LightweightCharts.LineStyle.Dashed,
-                    crosshairMarkerVisible: false,
-                    lastValueVisible: false,
-                    priceLineVisible: false
-                });
+            // Actual Entry / SL / TP1 / TP2 PriceLines + Track line
+            _drawActiveTradeRiskLinesAndTrack(key, kbars, trade);
 
-                lineSeries.setData([
-                    { time: entryBarTime, value: tradeEntryPrice },
-                    { time: exitBarTime, value: tradeExitPrice }
-                ]);
+            try {
+                chart.priceScale('right').applyOptions({ autoScale: true });
+            } catch (e) {}
 
-                tradeLineSeriesList[key].push(lineSeries);
-            }
-
-            // 7. Viewport Zooming (Daily chart 1d will skip zooming to keep global context)
+            // Viewport zoom
             if (key !== '1d') {
-                setTimeout(() => {
-                    try {
-                        if (wideSpanZoom) {
-                            // Focus on entry point (10 bars before, 50 bars after)
-                            const startIdx = Math.max(0, entryIdx - 10);
-                            const endIdx = Math.min(kbars.length - 1, entryIdx + 50);
-                            chart.timeScale().setVisibleRange({
-                                from: kbars[startIdx].time,
-                                to: kbars[endIdx].time
-                            });
-                        } else {
-                            // Focus on full trade range with adaptive margin
-                            const margin = key === '60k' ? 10 : 25;
-                            const startIdx = Math.max(0, entryIdx - margin);
-                            const endIdx = Math.min(kbars.length - 1, exitIdx + margin);
-                            chart.timeScale().setVisibleRange({
-                                from: kbars[startIdx].time,
-                                to: kbars[endIdx].time
+                _applySingleTradeZoom(key, kbars, trade);
+            }
+        }
+
+        // Render ALL trades overview (15K/60K/1D show entire backtest; 5K focuses on active trade)
+        function drawAllReviewTrades(key, kbars) {
+            clearSMCIndicators(key);
+            clearReviewOverlays(key);
+
+            if (!reviewSession || !Array.isArray(reviewSession.trades) || reviewSession.trades.length === 0 || kbars.length === 0) {
+                return;
+            }
+            const chart = charts[key];
+            const candleSeries = candleSeriesList[key];
+            if (!chart || !candleSeries) return;
+
+            const activeTrade = getActiveReviewTrade();
+            const firstT = kbars[0].time;
+            const lastT = kbars[kbars.length - 1].time;
+            const markers = [];
+            let firstTradeIdx = -1;
+            let lastTradeIdx = -1;
+
+            reviewSession.trades.forEach((t, idx) => {
+                if (!t.entry_time) return;
+                const tEntry = getCorrectedUnixTimestamp(t.entry_time);
+                const isActive = idx === activeTradeIdx;
+                const num = t.trade_no || (idx + 1);
+
+                if (tEntry >= firstT && tEntry <= lastT) {
+                    const eIdx = findNearestBarIndex(kbars, tEntry);
+                    if (eIdx !== -1) {
+                        if (firstTradeIdx === -1 || eIdx < firstTradeIdx) firstTradeIdx = eIdx;
+                        if (eIdx > lastTradeIdx) lastTradeIdx = eIdx;
+                        const isShort = t.direction === 'SHORT';
+                        const activeColor = t.signal_grade === 'S+' ? '#fde047' : (t.signal_grade === 'A' ? '#38bdf8' : '#e2e8f0');
+                        const mutedColor = t.signal_grade === 'S+' ? 'rgba(250, 204, 21, 0.55)' : (t.signal_grade === 'A' ? 'rgba(56, 189, 248, 0.55)' : 'rgba(148, 163, 184, 0.65)');
+                        const gText = t.signal_grade === 'S+' ? 'S+' : (t.signal_grade === 'A' ? 'A' : (isShort ? '空' : '多'));
+                        markers.push({
+                            time: kbars[eIdx].time,
+                            position: isShort ? 'aboveBar' : 'belowBar',
+                            color: isActive ? activeColor : mutedColor,
+                            shape: isShort ? 'arrowDown' : 'arrowUp',
+                            text: isActive ? `▶ #${num} ${gText}` : `#${num}`,
+                        });
+                    }
+                }
+
+                if (t.exit_time) {
+                    const tExit = getCorrectedUnixTimestamp(t.exit_time);
+                    if (tExit >= firstT && tExit <= lastT) {
+                        const xIdx = findNearestBarIndex(kbars, tExit);
+                        if (xIdx !== -1) {
+                            if (xIdx > lastTradeIdx) lastTradeIdx = xIdx;
+                            const isShort = t.direction === 'SHORT';
+                            const isWin = (t.pnl !== null && t.pnl !== undefined) ? Number(t.pnl) > 0 : (Number(t.pnl_pct || 0) > 0);
+                            const pctStr = (t.pnl_pct !== null && t.pnl_pct !== undefined && Number.isFinite(Number(t.pnl_pct)))
+                                ? ` ${Number(t.pnl_pct) > 0 ? '+' : ''}${Number(t.pnl_pct).toFixed(1)}%`
+                                : '';
+                            const activeExitColor = isWin ? '#a3e635' : '#fb7185';
+                            const mutedExitColor = isWin ? 'rgba(163, 230, 53, 0.62)' : 'rgba(251, 113, 133, 0.62)';
+                            const exitReasonShort = t.exit_reason ? `${t.exit_reason}` : '出場';
+                            markers.push({
+                                time: kbars[xIdx].time,
+                                position: isShort ? 'belowBar' : 'aboveBar',
+                                color: isActive ? activeExitColor : mutedExitColor,
+                                shape: isShort ? 'arrowUp' : 'arrowDown',
+                                text: isActive ? `▶ #${num} ${exitReasonShort}${pctStr}` : `#${num}${pctStr}`,
                             });
                         }
-                    } catch (err) {
-                        console.error("Failed to zoom chart viewport: ", err);
                     }
-                }, 50);
+                }
+            });
+
+            markers.sort((a, b) => a.time - b.time);
+            candleSeries.setMarkers(markers);
+
+            // Highlight active trade's risk lines & track line
+            if (activeTrade) {
+                _drawActiveTradeRiskLinesAndTrack(key, kbars, activeTrade);
             }
+
+            try {
+                chart.priceScale('right').applyOptions({ autoScale: true });
+            } catch (e) {}
+
+            // Zooming: 5K focuses on active trade; 15K/60K/1D fit full trade distribution
+            _applyOverviewZoom(key, kbars, firstTradeIdx, lastTradeIdx);
+        }
+
+        function redrawCurrentMode() {
+            chartKeys.forEach(key => {
+                const kbars = currentKbarsData[key] || [];
+                if (isReviewMode) {
+                    if (reviewViewMode === 'all') {
+                        drawAllReviewTrades(key, kbars);
+                    } else {
+                        drawTradeSetup(key, kbars);
+                    }
+                    clearEntryPriceLines(key);
+                } else {
+                    clearReviewOverlays(key);
+                    drawSMCIndicators(key, kbars);
+                    drawEntryPriceLines(key);
+                }
+                drawResonanceOverlays(key, kbars);
+            });
+        }
+
+        function resizeAllCharts() {
+            setTimeout(() => {
+                chartKeys.forEach(k => {
+                    const container = document.getElementById(`canvas-${k}`);
+                    if (charts[k] && container && container.clientWidth > 0 && container.clientHeight > 0) {
+                        charts[k].resize(container.clientWidth, container.clientHeight);
+                    }
+                });
+            }, 60);
+        }
+
+        function _needsDataReloadForTrade(trade) {
+            if (!trade || !trade.entry_time) return true;
+            const tEntry = getCorrectedUnixTimestamp(trade.entry_time);
+            const kbars5 = currentKbarsData['5k'] || [];
+            if (kbars5.length === 0 || tEntry < kbars5[0].time || tEntry > kbars5[kbars5.length - 1].time) {
+                return true;
+            }
+            if (reviewViewMode === 'single') {
+                const kbars15 = currentKbarsData['15k'] || [];
+                if (kbars15.length === 0 || tEntry < kbars15[0].time || tEntry > kbars15[kbars15.length - 1].time) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        async function selectReviewTrade(idxVal) {
+            if (!reviewSession || !reviewSession.trades) return;
+            const idx = parseInt(idxVal, 10);
+            if (!Number.isInteger(idx) || idx < 0 || idx >= reviewSession.trades.length) return;
+            activeTradeIdx = idx;
+            syncActiveTradeFields();
+            updateReviewUrlState();
+            renderReviewBanner();
+
+            const trade = getActiveReviewTrade();
+            const code = (window.location.pathname.split('/').pop() || '').toUpperCase();
+            if (_needsDataReloadForTrade(trade)) {
+                await loadChartData(code, false);
+            } else {
+                redrawCurrentMode();
+            }
+        }
+
+        function navigateReviewTrade(delta) {
+            if (!reviewSession || !reviewSession.trades) return;
+            const nextIdx = activeTradeIdx + delta;
+            if (nextIdx >= 0 && nextIdx < reviewSession.trades.length) {
+                selectReviewTrade(nextIdx);
+            }
+        }
+
+        async function setReviewViewMode(mode) {
+            if (mode !== 'single' && mode !== 'all') return;
+            if (mode === 'all' && reviewSession && reviewSession.trades.length <= 1 && !reviewSession.start_date) {
+                return;
+            }
+            if (reviewViewMode === mode) return;
+            reviewViewMode = mode;
+            updateReviewUrlState();
+            renderReviewBanner();
+            const code = (window.location.pathname.split('/').pop() || '').toUpperCase();
+            await loadChartData(code, false);
         }
 
         // Render SMC Indicators (OB, FVG) as shaded channels
@@ -1392,11 +2895,25 @@
                 return;
             }
 
+            // 0. 還原覆盤工作階段 (localStorage 或單筆 URL 參數向下相容)
+            hydrateReviewSession(code);
+            renderReviewBanner();
+
+            const resonanceToggle = document.getElementById('resonance-toggle');
+            if (resonanceToggle) {
+                resonanceToggle.checked = showResonance;
+                resonanceToggle.addEventListener('change', (e) => {
+                    showResonance = e.target.checked;
+                    chartKeys.forEach(key => drawResonanceOverlays(key, currentKbarsData[key]));
+                });
+            }
+
             // 1. 抓取股票資訊並更新 UI
             fetchStockInfo(code);
 
             // 2. 初始化四張 Canvas 畫布
             initCharts();
+            if (isReviewMode) resizeAllCharts();
 
             // 3. 載入並繪製 K 線量能數據
             loadChartData(code);
@@ -1406,17 +2923,7 @@
             if (smcToggle) {
                 smcToggle.addEventListener('change', (e) => {
                     showSMC = e.target.checked;
-                    chartKeys.forEach(key => {
-                        if (isReviewMode) {
-                            drawTradeSetup(key, currentKbarsData[key]);
-                        } else {
-                            if (showSMC) {
-                                drawSMCIndicators(key, currentKbarsData[key]);
-                            } else {
-                                clearSMCIndicators(key);
-                            }
-                        }
-                    });
+                    redrawCurrentMode();
                 });
             }
 
@@ -1447,10 +2954,16 @@
                 const res = await fetch(`/api/stock/${code}`);
                 if (!res.ok) throw new Error("API failed");
                 const data = await res.json();
+                const fallbackName = (reviewSession && String(reviewSession.code || '').toUpperCase() === code && reviewSession.name)
+                    ? reviewSession.name
+                    : null;
                 
-                if (data.name && data.name !== 'Unknown') {
-                    document.getElementById('stock-title').textContent = `${data.name} (${data.code})`;
-                    document.title = `${data.name} (${data.code}) - 多週期量價圖`;
+                if (data && data.name && data.name !== 'Unknown') {
+                    document.getElementById('stock-title').textContent = `${data.name} (${data.code || code})`;
+                    document.title = `${data.name} (${data.code || code}) - 多週期量價圖`;
+                } else if (fallbackName && fallbackName !== code) {
+                    document.getElementById('stock-title').textContent = `${fallbackName} (${code})`;
+                    document.title = `${fallbackName} (${code}) - 多週期量價圖`;
                 } else {
                     document.getElementById('stock-title').textContent = `股票 (${code})`;
                     document.title = `股票 (${code}) - 多週期量價圖`;
@@ -1562,7 +3075,9 @@
                     const resizeObserver = new ResizeObserver(entries => {
                         if (charts[key] && entries.length > 0) {
                             const { width, height } = entries[0].contentRect;
-                            charts[key].resize(width, height);
+                            if (width > 0 && height > 0) {
+                                charts[key].resize(width, height);
+                            }
                         }
                     });
                     resizeObserver.observe(container);
@@ -1609,11 +3124,15 @@
                     tradeExitPrice = null;
                     tradeTf = null;
                     isReviewMode = false;
+                    syncReviewContextUI();
                 }
 
                 let url = `/api/kbars/multi/${code}?limit=1000`;
                 if (isReviewMode && tradeEntryTime) {
                     url += `&anchor_time=${encodeURIComponent(tradeEntryTime)}`;
+                }
+                if (isReviewMode && reviewViewMode === 'all' && reviewSession && reviewSession.start_date && reviewSession.end_date) {
+                    url += `&start_date=${encodeURIComponent(reviewSession.start_date)}&end_date=${encodeURIComponent(reviewSession.end_date)}`;
                 }
                 const res = await fetch(url);
                 if (!res.ok) throw new Error("API failed");
@@ -1670,21 +3189,27 @@
                         formattedCandles.forEach((c, idx) => idxMap.set(c.time, idx));
                         barIndexByTime[key] = idxMap;
 
-                        // Conditional SMC rendering based on Review Mode
+                        // Conditional SMC / Review rendering
                         if (isReviewMode) {
-                            // In Review Mode: render trade indicators and historical SMC zones on all panels
-                            drawTradeSetup(key, formattedCandles);
+                            if (reviewViewMode === 'all') {
+                                drawAllReviewTrades(key, formattedCandles);
+                            } else {
+                                drawTradeSetup(key, formattedCandles);
+                            }
                             clearEntryPriceLines(key);
                         } else {
-                            // Normal Mode: render standard SMC overlays & Entry/SL/TP PriceLines
+                            clearReviewOverlays(key);
                             drawSMCIndicators(key, formattedCandles);
                             drawEntryPriceLines(key);
                         }
+
+                        // Resonance structural overlays (60M EMA20/50 + DR 50%, 15M EMA20)
+                        drawResonanceOverlays(key, formattedCandles);
                         
                         if (charts[key]) {
                             if (preserveRange && oldLogicalRange) {
                                 charts[key].timeScale().setVisibleLogicalRange(oldLogicalRange);
-                            } else if (!isReviewMode || key === '1d') {
+                            } else if (!isReviewMode || (reviewViewMode === 'single' && key === '1d')) {
                                 resetChartView(key);
                             }
                         }
@@ -1781,23 +3306,47 @@
                 if (btnIcon) {
                     btnIcon.className = 'fa-solid fa-compress';
                 }
+                syncTfFocusButtons(key);
             } else {
                 grid.classList.remove('maximized');
+                syncTfFocusButtons(null);
             }
 
             // Trigger resize for all active charts after DOM layout settles
             setTimeout(() => {
                 chartKeys.forEach(k => {
                     const container = document.getElementById(`canvas-${k}`);
-                    if (charts[k] && container && container.clientWidth > 0) {
+                    if (charts[k] && container && container.clientWidth > 0 && container.clientHeight > 0) {
                         charts[k].resize(container.clientWidth, container.clientHeight);
                     }
                 });
             }, 60);
         }
 
-        // Press Escape to restore 2x2 grid if maximized
+        window.addEventListener('resize', () => {
+            if (isReviewMode && !userToggledDrawer) {
+                const nextOpen = window.innerWidth >= 1280;
+                if (nextOpen !== isReviewDrawerOpen) {
+                    isReviewDrawerOpen = nextOpen;
+                    syncReviewDrawerUI();
+                }
+            }
+            resizeAllCharts();
+        });
+
+        // Press Escape to restore 2x2 grid if maximized, or [ / ] to step review trades
         window.addEventListener('keydown', (e) => {
+            const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+            if (isReviewMode && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') {
+                if (e.key === '[') {
+                    navigateReviewTrade(-1);
+                    return;
+                }
+                if (e.key === ']') {
+                    navigateReviewTrade(1);
+                    return;
+                }
+            }
             if (e.key === 'Escape') {
                 const grid = document.getElementById('chart-grid-container');
                 if (grid && grid.classList.contains('maximized')) {
@@ -1806,10 +3355,11 @@
                         icon.className = 'fa-solid fa-expand';
                     });
                     grid.classList.remove('maximized');
+                    syncTfFocusButtons(null);
                     setTimeout(() => {
                         chartKeys.forEach(k => {
                             const container = document.getElementById(`canvas-${k}`);
-                            if (charts[k] && container && container.clientWidth > 0) {
+                            if (charts[k] && container && container.clientWidth > 0 && container.clientHeight > 0) {
                                 charts[k].resize(container.clientWidth, container.clientHeight);
                             }
                         });
