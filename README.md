@@ -201,7 +201,7 @@ Shioaji_stock/
 | **行情同步** | `POST /api/sync` · `POST /api/sync/{code}` · `POST /api/reaggregate/{code}` | 全清單／單股 K 線同步與離線 1K 重聚合 |
 | **籌碼財報** | `POST /api/chips-fundamentals/refresh` | 立即從 TWSE/TPEX 官方 API 批次刷新全清單基本面與三大法人籌碼 |
 | **雷達分析** | `GET /api/ob-radar` · `GET /api/stock-analysis-report/{code}` | OB POI 觸及雷達、三維複合分析報告、雙軌計畫與 Mermaid 流程圖 |
-| **圖表資料** | `GET /api/kbars/multi/{code}` | 一次回傳四週期 K 線、標準 OB、`trade_setups` 雙軌點位與共振計畫 |
+| **圖表資料** | `GET /api/kbars/multi/{code}` | 一次回傳四週期 K 線（支援 `start_date`/`end_date` 覆盤區間）、標準 OB、`trade_setups` 雙軌點位與共振計畫 |
 | **量化回測** | `POST /api/ob-radar/backtest` · `POST /api/ob-radar/backtest/batch` · `POST /api/backtest` | OB 雷達單檔精測（含診斷拆解）、全自選股批次排行掃描與既有通用回測 |
 | **系統狀態** | `GET /api/status` · `GET /api/system/db-info` · `POST /api/config/source` | 連線狀態、SQLite 容量監控與 Shioaji/Yahoo 來源切換 |
 
@@ -211,10 +211,10 @@ Shioaji_stock/
 
 ## 🛠️ 近期重點更新
 
+* **#33 🗺️ 高勝率共振 (S+/A) 圖表覆盤與 UI/UX 全面升級**：[ob_radar_backtester.py](app/ob_radar_backtester.py) 補齊 `tp1_time` 與因果 `resonance_ctx`，[main.py](app/main.py) 擴充 `/api/kbars/multi/{code}` 區間載入；[backtest.html](frontend/backtest.html) 新增 `僅 A 級`、S+/A 徽章、交易快速篩選列與「全筆圖表總覽」；[chart.html](frontend/chart.html) 改採非遮擋標題列、Flex 自適應覆盤橫幅（單筆精細／全筆總覽、上下筆快捷鍵 `[` `]`、週期快速聚焦、可收合共振詳情抽屜與 `history.replaceState` 同步），附單元與多視窗 Playwright E2E 測試。
 * **#32 🏆 高勝率共振 (S+/A) 升級為 60K 斜率 + 15K 收盤確認**：[smc_detector.py](app/smc_detector.py) 與 [ob_radar_backtester.py](app/ob_radar_backtester.py) 導入 60K EMA20 正斜率、15K 收盤量價確認、15K 結構止損與費後保本移損，57 檔自選股全期 **S+ 勝率躍升至 `58.98%` (+14.94 pp)、A 級 `57.80%` (+14.87 pp)、S+_A `59.12%` (+15.86 pp)**（PF `1.38`，獲利檔數 `41/57`），並新增 `tests/test_high_winrate_resonance.py` 回歸測試。
 * **#31 🧭 戰略分析彈窗 Mermaid SVG 決策路徑流程圖**：[main.py](app/main.py) 完整隔離左右雙軌 TP1/TP2 價位、支援多空／無 OB 分支與 `NaN`/`Inf` 清理；[index.html](frontend/index.html) 改用 `mermaid@11.4.1` 渲染可視 SVG，支援離線降級與快速切換競態防護，附完整單元與 Playwright E2E 測試。
 * **#30 🎛️ 回測參數防呆、操作手冊翻新與最新實戰截圖**：[backtest.html](frontend/backtest.html) 初始資金預設升級為 `200萬`（附 50/100/200/500 萬快捷鈕）、支援 `2.8 折` 細步進與 `localStorage` 自動記憶；[user_guide.md](docs/user_guide.md) 全面同步日常 SOP、FAQ 並嵌入 5 張最新 `1440×900` 系統實戰截圖。
-* **#29 🛰️ OB 觸及即時雷達策略專用回測系統**：新增 [ob_radar_backtester.py](app/ob_radar_backtester.py) 與改版 [backtest.html](frontend/backtest.html)，專注三大雷達實戰模式、動能濾網、嚴格整張分批停利與全體自選股排行下鑽，首頁雷達卡支援一鍵「歷史回測」。
 
 > 完整歷史變更紀錄請參閱 [CHANGELOG.md](CHANGELOG.md)。
 
