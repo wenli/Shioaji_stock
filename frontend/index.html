@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Shioaji Stock Wish List Dashboard</title>
+    <link rel="icon" href="data:,">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,6 +15,8 @@
     <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
     <!-- Chart.js CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Mermaid 11.4.1 CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js" onerror="window.__mermaidLoadFailed = true"></script>
     <style>
         :root {
             --bg-color: #0b0c10;
@@ -1222,7 +1225,7 @@
 
         .dual-plan-cards {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
             gap: 1rem;
         }
 
@@ -1234,6 +1237,7 @@
             display: flex;
             flex-direction: column;
             gap: 0.75rem;
+            min-width: 0;
         }
 
         .dual-plan-box.left {
@@ -1245,15 +1249,60 @@
         }
 
         .mermaid-diagram-box {
-            background: rgba(0, 0, 0, 0.4);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(6, 10, 18, 0.72);
+            border: 1px solid rgba(56, 189, 248, 0.18);
             border-radius: 12px;
+            padding: 1rem;
+            min-height: 220px;
+            width: 100%;
+            min-width: 0;
+            overflow-x: auto;
+            overflow-y: hidden;
+            display: block;
+            text-align: center;
+        }
+
+        .mermaid-diagram-box svg {
+            width: auto;
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .mermaid-loading {
+            min-height: 180px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.6rem;
+            color: var(--neon-blue);
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .mermaid-fallback {
+            min-height: 180px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
             padding: 1.25rem;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.8rem;
-            color: #93c5fd;
-            white-space: pre-wrap;
+            color: var(--text-secondary);
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px dashed rgba(148, 163, 184, 0.25);
+            border-radius: 10px;
+            font-size: 0.88rem;
             line-height: 1.5;
+        }
+
+        .mermaid-fallback-title {
+            color: #fbbf24;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
         }
 
         /* Table micro-indicators */
@@ -2825,80 +2874,237 @@
             window.open(url, '_blank');
         }
 
+        let analysisRequestSeq = 0;
+        let mermaidRenderSeq = 0;
+        let mermaidInitialized = false;
+
+        function escapeHtml(val) {
+            if (val === null || val === undefined) return '';
+            return String(val)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatPlanPrice(val) {
+            if (val === null || val === undefined || val === '') return '-';
+            const num = Number(val);
+            return Number.isFinite(num) ? num.toFixed(2) : '-';
+        }
+
+        function formatPlanPct(val, sign) {
+            if (val === null || val === undefined || val === '') return '-';
+            const num = Number(val);
+            return Number.isFinite(num) ? `${sign}${Math.abs(num)}%` : '-';
+        }
+
+        function ensureMermaidInitialized() {
+            if (window.__mermaidLoadFailed || typeof window.mermaid === 'undefined') {
+                return false;
+            }
+            if (!mermaidInitialized) {
+                window.mermaid.initialize({
+                    startOnLoad: false,
+                    theme: 'base',
+                    themeVariables: {
+                        darkMode: true,
+                        background: 'transparent',
+                        primaryColor: '#162033',
+                        primaryTextColor: '#f1f5f9',
+                        primaryBorderColor: '#38bdf8',
+                        secondaryColor: '#0f2922',
+                        secondaryTextColor: '#f1f5f9',
+                        secondaryBorderColor: '#00e676',
+                        tertiaryColor: '#1e293b',
+                        lineColor: '#64748b',
+                        edgeLabelBackground: '#0f172a',
+                        fontFamily: "'Outfit', 'Noto Sans TC', sans-serif",
+                        fontSize: '14px'
+                    },
+                    securityLevel: 'strict',
+                    flowchart: {
+                        useMaxWidth: true,
+                        htmlLabels: true,
+                        curve: 'basis',
+                        nodeSpacing: 36,
+                        rankSpacing: 44,
+                        padding: 14
+                    },
+                    suppressErrorRendering: true
+                });
+                mermaidInitialized = true;
+            }
+            return true;
+        }
+
+        function renderMermaidFallback(box, titleText, detailText) {
+            if (!box) return;
+            box.innerHTML = '';
+            const wrapper = document.createElement('div');
+            wrapper.className = 'mermaid-fallback';
+
+            const titleEl = document.createElement('div');
+            titleEl.className = 'mermaid-fallback-title';
+            const iconEl = document.createElement('i');
+            iconEl.className = 'fa-solid fa-triangle-exclamation';
+            titleEl.appendChild(iconEl);
+            titleEl.appendChild(document.createTextNode(' ' + (titleText || '決策路徑圖暫時無法顯示')));
+
+            const detailEl = document.createElement('div');
+            detailEl.textContent = detailText || '請參閱上方雙軌交易計畫卡片或複製完整文字計畫。';
+
+            wrapper.appendChild(titleEl);
+            wrapper.appendChild(detailEl);
+            box.appendChild(wrapper);
+        }
+
+        async function renderMermaidDiagram(chartCode, requestSeq) {
+            const box = document.getElementById('modal-mermaid-box');
+            if (!box) return;
+
+            if (requestSeq !== analysisRequestSeq) return;
+            box.innerHTML = '<div class="mermaid-loading"><i class="fa-solid fa-spinner fa-spin"></i> 正在繪製決策路徑圖...</div>';
+
+            const trimmedCode = typeof chartCode === 'string' ? chartCode.trim() : '';
+            if (!trimmedCode) {
+                renderMermaidFallback(box, '尚無決策路徑圖資料', '目前缺少可用的流程圖結構，請參考上方雙軌計畫卡片。');
+                return;
+            }
+
+            if (!ensureMermaidInitialized()) {
+                renderMermaidFallback(box, '圖表渲染元件尚未載入', '離線或 CDN 連線異常時將顯示文字計畫，不影響上方分析數據。');
+                return;
+            }
+
+            const renderId = `mermaid-flow-${++mermaidRenderSeq}`;
+            try {
+                await window.mermaid.parse(trimmedCode);
+                if (requestSeq !== analysisRequestSeq) return;
+
+                const { svg, bindFunctions } = await window.mermaid.render(renderId, trimmedCode);
+                const modal = document.getElementById('analysis-report-modal');
+                if (requestSeq !== analysisRequestSeq || !modal || !modal.classList.contains('active')) {
+                    const staleEl = document.getElementById(`d${renderId}`);
+                    if (staleEl) staleEl.remove();
+                    return;
+                }
+
+                box.innerHTML = svg;
+                if (typeof bindFunctions === 'function') {
+                    bindFunctions(box);
+                }
+            } catch (err) {
+                const staleEl = document.getElementById(`d${renderId}`);
+                if (staleEl) staleEl.remove();
+                const orphanSvg = document.getElementById(renderId);
+                if (orphanSvg && orphanSvg.parentElement === document.body) {
+                    orphanSvg.remove();
+                }
+                console.warn('Mermaid diagram render failed:', err);
+                if (requestSeq === analysisRequestSeq) {
+                    renderMermaidFallback(box, '決策路徑圖渲染失敗', '流程圖語法或環境暫時異常，請參考上方雙軌計畫或文字報告。');
+                }
+            }
+        }
+
         async function openStockAnalysis(code, event) {
             if (event) event.stopPropagation();
             const modal = document.getElementById('analysis-report-modal');
             if (!modal) return;
 
+            const requestSeq = ++analysisRequestSeq;
             modal.classList.add('active');
             document.getElementById('modal-stock-title').textContent = `${code} 分析中...`;
-            document.getElementById('modal-price-badge').textContent = '載入中';
+            const loadingPriceBadge = document.getElementById('modal-price-badge');
+            loadingPriceBadge.textContent = '載入中';
+            loadingPriceBadge.className = 'price-badge flat';
             document.getElementById('modal-tri-factor-grid').innerHTML = '<div style="color: var(--neon-blue);"><i class="fa-solid fa-spinner fa-spin"></i> 正在聚合三維指標與雙軌計畫...</div>';
             document.getElementById('modal-dual-plan-cards').innerHTML = '';
-            document.getElementById('modal-mermaid-box').textContent = '計算決策路徑中...';
+            document.getElementById('modal-mermaid-box').innerHTML = '<div class="mermaid-loading"><i class="fa-solid fa-spinner fa-spin"></i> 計算決策路徑中...</div>';
 
             try {
-                const res = await fetch(`/api/stock-analysis-report/${code}`);
+                const res = await fetch(`/api/stock-analysis-report/${encodeURIComponent(code)}`);
+                if (requestSeq !== analysisRequestSeq) return;
                 if (!res.ok) {
                     showToast("無法取得分析報告", "error");
                     closeStockAnalysis();
                     return;
                 }
                 const data = await res.json();
+                if (requestSeq !== analysisRequestSeq || !modal.classList.contains('active')) return;
                 currentModalMarkdown = data.markdown_report || '';
 
-                document.getElementById('modal-stock-title').innerHTML = `${data.code} <span style="font-weight: normal; font-size: 1.1rem; color: var(--text-secondary);">${data.name}</span>`;
+                document.getElementById('modal-stock-title').innerHTML = `${escapeHtml(data.code)} <span style="font-weight: normal; font-size: 1.1rem; color: var(--text-secondary);">${escapeHtml(data.name || '')}</span>`;
                 const priceBadge = document.getElementById('modal-price-badge');
-                priceBadge.textContent = `${parseFloat(data.live_price || 0).toFixed(2)} 元 (${data.change_rate > 0 ? '+' : ''}${parseFloat(data.change_rate || 0).toFixed(2)}%)`;
-                priceBadge.className = `price-badge ${data.change_rate > 0 ? 'up' : data.change_rate < 0 ? 'down' : 'flat'}`;
+                const parsedPrice = Number(data.live_price);
+                const hasValidPrice = data.live_price !== null && data.live_price !== undefined && data.live_price !== 'N/A' && data.live_price !== '' && Number.isFinite(parsedPrice);
+                const parsedChange = Number(data.change_rate);
+                const hasValidChange = data.change_rate !== null && data.change_rate !== undefined && data.change_rate !== '' && Number.isFinite(parsedChange);
+                const changeText = hasValidChange ? ` (${parsedChange > 0 ? '+' : ''}${parsedChange.toFixed(2)}%)` : '';
+                priceBadge.textContent = hasValidPrice ? `${parsedPrice.toFixed(2)} 元${changeText}` : 'N/A';
+                const badgeTone = (hasValidChange && parsedChange > 0) ? 'up' : (hasValidChange && parsedChange < 0) ? 'down' : 'flat';
+                priceBadge.className = `price-badge ${badgeTone}`;
 
                 const chartBtn = document.getElementById('modal-chart-link-btn');
                 if (chartBtn) {
-                    chartBtn.onclick = () => window.open(`/chart/${data.code}`, '_blank');
+                    chartBtn.onclick = () => window.open(`/chart/${encodeURIComponent(data.code)}`, '_blank');
                 }
 
                 const chips = data.chips || {};
                 const fund = data.fundamentals || {};
-                const fNetStr = (chips.foreign_net_5d !== null && chips.foreign_net_5d !== undefined)
-                    ? `${chips.foreign_net_5d > 0 ? '+' : ''}${Number(chips.foreign_net_5d).toLocaleString()} 張`
+                const fNetStr = (chips.foreign_net_5d !== null && chips.foreign_net_5d !== undefined && Number.isFinite(Number(chips.foreign_net_5d)))
+                    ? `${Number(chips.foreign_net_5d) > 0 ? '+' : ''}${Number(chips.foreign_net_5d).toLocaleString()} 張`
                     : 'N/A';
-                const tNetStr = (chips.trust_net_5d !== null && chips.trust_net_5d !== undefined)
-                    ? `${chips.trust_net_5d > 0 ? '+' : ''}${Number(chips.trust_net_5d).toLocaleString()} 張`
+                const tNetStr = (chips.trust_net_5d !== null && chips.trust_net_5d !== undefined && Number.isFinite(Number(chips.trust_net_5d)))
+                    ? `${Number(chips.trust_net_5d) > 0 ? '+' : ''}${Number(chips.trust_net_5d).toLocaleString()} 張`
                     : 'N/A';
-                const chipsDateTag = chips.chips_date ? ` (${chips.chips_date})` : '';
+                const chipsDateTag = chips.chips_date ? ` (${escapeHtml(chips.chips_date)})` : '';
 
-                const revYoyStr = (fund.revenue_yoy !== null && fund.revenue_yoy !== undefined)
-                    ? `${fund.revenue_yoy > 0 ? '+' : ''}${Number(fund.revenue_yoy).toFixed(2)}%`
+                const revYoyStr = (fund.revenue_yoy !== null && fund.revenue_yoy !== undefined && Number.isFinite(Number(fund.revenue_yoy)))
+                    ? `${Number(fund.revenue_yoy) > 0 ? '+' : ''}${Number(fund.revenue_yoy).toFixed(2)}%`
                     : 'N/A';
-                const peStr = (fund.pe_ratio !== null && fund.pe_ratio !== undefined)
+                const peStr = (fund.pe_ratio !== null && fund.pe_ratio !== undefined && Number.isFinite(Number(fund.pe_ratio)))
                     ? `${Number(fund.pe_ratio).toFixed(2)}x`
                     : 'N/A';
-                const dyStr = (fund.dividend_yield !== null && fund.dividend_yield !== undefined)
+                const dyStr = (fund.dividend_yield !== null && fund.dividend_yield !== undefined && Number.isFinite(Number(fund.dividend_yield)))
                     ? ` • 殖利率: <b>${Number(fund.dividend_yield).toFixed(2)}%</b>`
                     : '';
-                const revMonthTag = fund.revenue_month ? ` (${fund.revenue_month})` : '';
+                const revMonthTag = fund.revenue_month ? ` (${escapeHtml(fund.revenue_month)})` : '';
+
+                let smcTitle = '尚無有效 Order Block';
+                let smcDesc = '目前尚無明顯關鍵結構區間，建議等待結構形成。';
+                if (data.ob_direction === 'BULLISH') {
+                    smcTitle = `${escapeHtml(data.active_tf || '日線')} 多頭 Order Block`;
+                    smcDesc = '價格落入關鍵需求區，具備結構支撐。';
+                } else if (data.ob_direction === 'BEARISH') {
+                    smcTitle = `${escapeHtml(data.active_tf || '日線')} 空頭 Order Block`;
+                    smcDesc = '價格落入關鍵供給壓力區，留意反轉風險。';
+                }
 
                 const triGrid = document.getElementById('modal-tri-factor-grid');
                 triGrid.innerHTML = `
                     <div class="tri-factor-card">
                         <div class="tri-factor-title"><i class="fa-solid fa-cubes"></i> SMC 價格結構</div>
-                        <div style="font-size: 0.95rem; font-weight: 700; color: #fff;">${data.active_tf || '日線'} ${data.ob_direction === 'BULLISH' ? '多頭' : '空頭'} Order Block</div>
-                        <div style="font-size: 0.78rem; color: var(--text-secondary);">價格落入關鍵需求區，具備結構支撐。</div>
+                        <div style="font-size: 0.95rem; font-weight: 700; color: #fff;">${smcTitle}</div>
+                        <div style="font-size: 0.78rem; color: var(--text-secondary);">${smcDesc}</div>
                     </div>
                     <div class="tri-factor-card">
                         <div class="tri-factor-title"><i class="fa-solid fa-coins"></i> 法人外資籌碼${chipsDateTag}</div>
-                        <div style="font-size: 0.95rem; font-weight: 700; color: #ffb703;">${chips.chip_tag || '📊 無籌碼數據'}</div>
+                        <div style="font-size: 0.95rem; font-weight: 700; color: #ffb703;">${escapeHtml(chips.chip_tag || '📊 無籌碼數據')}</div>
                         <div style="font-size: 0.78rem; color: var(--text-secondary);">外資 5 日: <b>${fNetStr}</b> • 投信 5 日: <b>${tNetStr}</b></div>
                     </div>
                     <div class="tri-factor-card">
                         <div class="tri-factor-title"><i class="fa-solid fa-gem"></i> 基本面與估值${revMonthTag}</div>
-                        <div style="font-size: 0.95rem; font-weight: 700; color: #38bdf8;">${fund.fund_tag || '📊 無財報數據'}</div>
+                        <div style="font-size: 0.95rem; font-weight: 700; color: #38bdf8;">${escapeHtml(fund.fund_tag || '📊 無財報數據')}</div>
                         <div style="font-size: 0.78rem; color: var(--text-secondary);">營收 YoY: <b>${revYoyStr}</b> • 本益比: <b>${peStr}</b>${dyStr}</div>
                     </div>
                 `;
 
                 const left = (data.dual_setup && data.dual_setup.left) || {};
                 const right = (data.dual_setup && data.dual_setup.right) || {};
+                const rightPlanTitle = data.ob_direction === 'BEARISH' ? '劇本 B：右側結構跌破確認' : '劇本 B：右側結構翻多確認';
                 const dualCards = document.getElementById('modal-dual-plan-cards');
                 dualCards.innerHTML = `
                     <div class="dual-plan-box left">
@@ -2907,59 +3113,69 @@
                             <span style="font-size: 0.7rem; background: rgba(0, 242, 254, 0.2); color: var(--neon-blue); padding: 2px 6px; border-radius: 4px;">最佳盈虧比</span>
                         </div>
                         <div style="font-size: 0.8rem; color: var(--text-secondary);">
-                            進場條件: <span style="color: #fff; font-weight: 600;">${left.entry_trigger || '-'}</span>
+                            進場條件: <span style="color: #fff; font-weight: 600;">${escapeHtml(left.entry_trigger || '-')}</span>
                         </div>
                         <div class="trade-plan-bar" style="margin-top: 4px;">
                             <div class="tp-pill sl">
                                 <span class="pill-label">SL 停損</span>
-                                <span class="pill-val">${left.stop_loss ? left.stop_loss.toFixed(1) : '-'}</span>
-                                <span class="pill-pct">-${left.risk_pct || 0}%</span>
+                                <span class="pill-val">${formatPlanPrice(left.stop_loss)}</span>
+                                <span class="pill-pct">${formatPlanPct(left.risk_pct, '-')}</span>
                             </div>
                             <div class="tp-pill tp1">
                                 <span class="pill-label">TP1 (1:2)</span>
-                                <span class="pill-val">${left.tp1 ? left.tp1.toFixed(1) : '-'}</span>
-                                <span class="pill-pct">+${left.tp1_gain_pct || 0}%</span>
+                                <span class="pill-val">${formatPlanPrice(left.tp1)}</span>
+                                <span class="pill-pct">${formatPlanPct(left.tp1_gain_pct, '+')}</span>
                             </div>
                             <div class="tp-pill tp2">
                                 <span class="pill-label">TP2 (1:3)</span>
-                                <span class="pill-val">${left.tp2 ? left.tp2.toFixed(1) : '-'}</span>
-                                <span class="pill-pct">+${left.tp2_gain_pct || 0}%</span>
+                                <span class="pill-val">${formatPlanPrice(left.tp2)}</span>
+                                <span class="pill-pct">${formatPlanPct(left.tp2_gain_pct, '+')}</span>
                             </div>
                         </div>
                     </div>
                     <div class="dual-plan-box right">
                         <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <span style="font-weight: 700; color: #00e676; font-size: 0.92rem;"><i class="fa-solid fa-bolt"></i> 劇本 B：右側結構翻多確認</span>
+                            <span style="font-weight: 700; color: #00e676; font-size: 0.92rem;"><i class="fa-solid fa-bolt"></i> ${rightPlanTitle}</span>
                             <span style="font-size: 0.7rem; background: rgba(0, 230, 118, 0.2); color: #00e676; padding: 2px 6px; border-radius: 4px;">動能突破優先</span>
                         </div>
                         <div style="font-size: 0.8rem; color: var(--text-secondary);">
-                            進場條件: <span style="color: #fff; font-weight: 600;">${right.entry_trigger || '-'}</span>
+                            進場條件: <span style="color: #fff; font-weight: 600;">${escapeHtml(right.entry_trigger || '-')}</span>
                         </div>
                         <div class="trade-plan-bar" style="margin-top: 4px;">
                             <div class="tp-pill sl">
                                 <span class="pill-label">SL 停損</span>
-                                <span class="pill-val">${right.stop_loss ? right.stop_loss.toFixed(1) : '-'}</span>
-                                <span class="pill-pct">-${right.risk_pct || 0}%</span>
+                                <span class="pill-val">${formatPlanPrice(right.stop_loss)}</span>
+                                <span class="pill-pct">${formatPlanPct(right.risk_pct, '-')}</span>
                             </div>
                             <div class="tp-pill tp1">
                                 <span class="pill-label">TP1 (1:2)</span>
-                                <span class="pill-val">${right.tp1 ? right.tp1.toFixed(1) : '-'}</span>
-                                <span class="pill-pct">+${right.tp1_gain_pct || 0}%</span>
+                                <span class="pill-val">${formatPlanPrice(right.tp1)}</span>
+                                <span class="pill-pct">${formatPlanPct(right.tp1_gain_pct, '+')}</span>
                             </div>
                             <div class="tp-pill tp2">
                                 <span class="pill-label">TP2 (1:3)</span>
-                                <span class="pill-val">${right.tp2 ? right.tp2.toFixed(1) : '-'}</span>
-                                <span class="pill-pct">+${right.tp2_gain_pct || 0}%</span>
+                                <span class="pill-val">${formatPlanPrice(right.tp2)}</span>
+                                <span class="pill-pct">${formatPlanPct(right.tp2_gain_pct, '+')}</span>
                             </div>
                         </div>
                     </div>
                 `;
 
-                document.getElementById('modal-mermaid-box').textContent = data.mermaid_chart || 'flowchart TD';
+                await renderMermaidDiagram(data.mermaid_chart, requestSeq);
 
             } catch (err) {
-                console.error(err);
+                if (requestSeq !== analysisRequestSeq) return;
+                console.warn(err);
                 showToast("載入分析報告異常", "error");
+                const triGrid = document.getElementById('modal-tri-factor-grid');
+                if (triGrid) {
+                    triGrid.innerHTML = '<div style="color: #fbbf24;">無法載入分析報告資料，請稍後再試。</div>';
+                }
+                renderMermaidFallback(
+                    document.getElementById('modal-mermaid-box'),
+                    '分析報告載入失敗',
+                    '伺服器回應異常或網路中斷，請關閉後重新嘗試。'
+                );
             }
         }
 
@@ -2967,9 +3183,19 @@
             if (event && event.target && event.target.id !== 'analysis-report-modal' && !event.target.closest('.modal-close-btn')) {
                 return;
             }
+            analysisRequestSeq++;
             const modal = document.getElementById('analysis-report-modal');
             if (modal) modal.classList.remove('active');
         }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('analysis-report-modal');
+                if (modal && modal.classList.contains('active')) {
+                    closeStockAnalysis();
+                }
+            }
+        });
 
         async function refreshChipsFundamentals() {
             const btn = document.getElementById('refresh-chips-fund-btn');
@@ -3039,7 +3265,7 @@
             </div>
 
             <!-- Mermaid Flowchart Visualizer -->
-            <div>
+            <div style="min-width: 0;">
                 <div style="font-size: 0.88rem; font-weight: 700; color: var(--neon-blue); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 6px;">
                     <i class="fa-solid fa-diagram-project"></i> 決策路徑流程 (Decision Flowchart)
                 </div>
@@ -3055,6 +3281,5 @@
             </div>
         </div>
     </div>
-    </script>
 </body>
 </html>
