@@ -3,6 +3,8 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 import os
+import re
+import math
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, BackgroundTasks, HTTPException
@@ -488,6 +490,77 @@ def get_ob_radar():
         "all_monitored_count": len(all_stocks)
     }
 
+def _finite_float(val) -> Optional[float]:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(num):
+        return None
+    return num
+
+
+def _sanitize_json_value(val):
+    if val is None or isinstance(val, (bool, str)):
+        return val
+    if isinstance(val, (int, np.integer)):
+        return int(val)
+    if isinstance(val, (float, np.floating)):
+        f = float(val)
+        return f if math.isfinite(f) else None
+    if isinstance(val, dict):
+        return {k: _sanitize_json_value(v) for k, v in val.items()}
+    if isinstance(val, (list, tuple)):
+        return [_sanitize_json_value(v) for v in val]
+    if isinstance(val, np.ndarray):
+        return [_sanitize_json_value(v) for v in val.tolist()]
+    return val
+
+
+def _sanitize_mermaid_text(val) -> str:
+    if val is None:
+        return ""
+    text = str(val)
+    text = re.sub(r"[\r\n\t]+", " ", text)
+    text = text.replace("\\", "/")
+    text = text.replace('"', "'")
+    text = text.replace("`", "'")
+    text = text.replace("|", "/")
+    text = text.replace("<", "‹").replace(">", "›")
+    text = text.replace("#", " ")
+    text = text.replace(";", ",")
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+
+def _format_price(val) -> str:
+    num = _finite_float(val)
+    return f"{num:.2f}" if num is not None else "N/A"
+
+
+def _format_price_with_pct(price_val, pct_val, pct_sign: str) -> str:
+    price = _finite_float(price_val)
+    if price is None:
+        return "N/A"
+    pct = _finite_float(pct_val)
+    if pct is None:
+        return f"{price:.2f} 元"
+    return f"{price:.2f} 元 ({pct_sign}{abs(pct):.2f}%)"
+
+
+def _has_track_levels(setup) -> bool:
+    if not isinstance(setup, dict) or not setup:
+        return False
+    return (
+        _finite_float(setup.get("stop_loss")) is not None
+        or _finite_float(setup.get("tp1")) is not None
+        or _finite_float(setup.get("tp2")) is not None
+        or bool(_sanitize_mermaid_text(setup.get("entry_trigger")))
+    )
+
+
 @app.get("/api/stock-analysis-report/{code}")
 def get_stock_analysis_report(code: str):
     """
@@ -499,87 +572,244 @@ def get_stock_analysis_report(code: str):
     if not stock:
         raise HTTPException(status_code=404, detail=f"Stock {code} not found in monitored list.")
 
-    # Find the most relevant active OB
-    ob_status = stock.get("ob_status", {})
+    # Find the most relevant active OB (Priority: 1d > 60k > 15k > 5k, touching first)
+    ob_status = stock.get("ob_status") or {}
+    if not isinstance(ob_status, dict):
+        ob_status = {}
     active_ob = None
     active_tf = None
-    ob_direction = "BULLISH"
+    ob_direction = "NEUTRAL"
 
-    # Priority: 1d > 60k > 15k > 5k
     for tf in ["1d", "60k", "15k", "5k"]:
-        item = ob_status.get(tf, {})
-        if item.get("bullish") and item["bullish"].get("is_touching"):
-            active_ob = item["bullish"]
+        item = ob_status.get(tf) or {}
+        if not isinstance(item, dict):
+            continue
+        bullish_ob = item.get("bullish")
+        bearish_ob = item.get("bearish")
+        if isinstance(bullish_ob, dict) and bullish_ob.get("is_touching"):
+            active_ob = bullish_ob
             active_tf = tf
             ob_direction = "BULLISH"
             break
-        elif item.get("bearish") and item["bearish"].get("is_touching"):
-            active_ob = item["bearish"]
+        elif isinstance(bearish_ob, dict) and bearish_ob.get("is_touching"):
+            active_ob = bearish_ob
             active_tf = tf
             ob_direction = "BEARISH"
             break
 
-    # If no active touch, fallback to any available 1d or 60k OB
+    # If no active touch, fallback to any available OB by timeframe priority
     if not active_ob:
         for tf in ["1d", "60k", "15k", "5k"]:
-            item = ob_status.get(tf, {})
-            if item.get("bullish"):
-                active_ob = item["bullish"]
+            item = ob_status.get(tf) or {}
+            if not isinstance(item, dict):
+                continue
+            bullish_ob = item.get("bullish")
+            bearish_ob = item.get("bearish")
+            if isinstance(bullish_ob, dict) and bullish_ob:
+                active_ob = bullish_ob
                 active_tf = tf
                 ob_direction = "BULLISH"
                 break
-            elif item.get("bearish"):
-                active_ob = item["bearish"]
+            elif isinstance(bearish_ob, dict) and bearish_ob:
+                active_ob = bearish_ob
                 active_tf = tf
                 ob_direction = "BEARISH"
                 break
 
-    name = stock.get("name", code)
-    live_p = stock.get("live_price", 0)
-    try:
-        live_price_val = float(live_p) if live_p != "N/A" else 0.0
-    except Exception:
-        live_price_val = 0.0
+    if not active_ob:
+        active_tf = None
+        ob_direction = "NEUTRAL"
 
-    chips = stock.get("chips", {})
-    trade_setup = active_ob.get("trade_setup", {}) if active_ob else {}
-    dual_setup = trade_setup.get("dual_setup", {})
-    left_setup = dual_setup.get("left", {})
-    right_setup = dual_setup.get("right", {})
+    name = stock.get("name") or code
+    live_p = stock.get("live_price", "N/A")
+    live_price_val = _finite_float(live_p) if live_p != "N/A" else None
+
+    chips = stock.get("chips") or {}
+    if not isinstance(chips, dict):
+        chips = {}
+
+    trade_setup = (active_ob or {}).get("trade_setup") or {}
+    if not isinstance(trade_setup, dict):
+        trade_setup = {}
+    dual_setup = trade_setup.get("dual_setup") or {}
+    if not isinstance(dual_setup, dict):
+        dual_setup = {}
+    if not active_ob:
+        dual_setup = {}
+
+    left_setup = dual_setup.get("left") if isinstance(dual_setup.get("left"), dict) else {}
+    right_setup = dual_setup.get("right") if isinstance(dual_setup.get("right"), dict) else {}
+
+    has_left = _has_track_levels(left_setup)
+    has_right = _has_track_levels(right_setup)
 
     tf_labels = {"5k": "5分K", "15k": "15分K", "60k": "60分K (1小時)", "1d": "日線 (1D)"}
-    tf_str = tf_labels.get(active_tf, "日線")
+    tf_str = tf_labels.get(active_tf, "尚無週期") if active_tf else "尚無週期"
 
-    # Format values
-    p_str = f"{live_price_val:.2f} 元" if live_price_val > 0 else "市價"
-    left_entry = left_setup.get("entry_trigger", f"{live_price_val:.2f} 逢低")
-    left_sl = f"{left_setup.get('stop_loss', 0):.2f} 元 (-{left_setup.get('risk_pct', 0)}%)"
-    left_tp1 = f"{left_setup.get('tp1', 0):.2f} 元 (+{left_setup.get('tp1_gain_pct', 0)}%)"
-    left_tp2 = f"{left_setup.get('tp2', 0):.2f} 元 (+{left_setup.get('tp2_gain_pct', 0)}%)"
+    p_str = f"{live_price_val:.2f} 元" if (live_price_val is not None and live_price_val > 0) else "尚無即時報價"
 
-    right_trigger = right_setup.get("entry_trigger", "帶量突破")
-    right_sl = f"{right_setup.get('stop_loss', 0):.2f} 元 (-{right_setup.get('risk_pct', 0)}%)"
-    right_tp1 = f"{right_setup.get('tp1', 0):.2f} 元 (+{right_setup.get('tp1_gain_pct', 0)}%)"
-    right_tp2 = f"{right_setup.get('tp2', 0):.2f} 元 (+{right_setup.get('tp2_gain_pct', 0)}%)"
+    ob_bottom = _finite_float(active_ob.get("bottom")) if isinstance(active_ob, dict) else None
+    ob_top = _finite_float(active_ob.get("top")) if isinstance(active_ob, dict) else None
+    has_ob_bounds = ob_bottom is not None and ob_top is not None
+    if has_ob_bounds and ob_bottom > ob_top:
+        ob_bottom, ob_top = ob_top, ob_bottom
 
-    mermaid_code = f"""flowchart TD
-    P["現價: {p_str}"] --> D{{"雙軌策略抉擇"}}
-    D -->|"劇本 A: 左側 POI"| L["【左側限價掛單】<br/>買點: {left_entry}<br/>防守 SL: {left_setup.get('stop_loss', 0):.2f}"]
-    D -->|"劇本 B: 右側突破"| R["【右側翻多確認】<br/>觸發: {right_trigger}<br/>防守 SL: {right_setup.get('stop_loss', 0):.2f}"]
-    L --> TP1["第一目標 TP1: {left_setup.get('tp1', 0):.2f}<br/>(減碼 50% / 保本)"]
-    R --> TP1
-    TP1 --> TP2["波段滿足 TP2: {left_setup.get('tp2', 0):.2f}<br/>(波段獲利全出)"]"""
+    safe_code = _sanitize_mermaid_text(code) or "N/A"
+    safe_name = _sanitize_mermaid_text(name) or safe_code
+    safe_p_str = _sanitize_mermaid_text(p_str) or "尚無即時報價"
 
-    f_net_val = chips.get("foreign_net_5d")
-    t_net_val = chips.get("trust_net_5d")
-    rev_yoy_val = chips.get("revenue_yoy")
-    pe_val = chips.get("pe_ratio")
-    dy_val = chips.get("dividend_yield")
+    mermaid_lines = [
+        "flowchart TD",
+        f'    P["{safe_code} {safe_name}<br/>現價: {safe_p_str}"]',
+    ]
+    node_classes = ["    class P rootNode;"]
+
+    if active_ob and has_ob_bounds:
+        dir_label = "多頭" if ob_direction == "BULLISH" else ("空頭" if ob_direction == "BEARISH" else "中性")
+        touch_label = "觸及中" if active_ob.get("is_touching") else "觀察中"
+        safe_tf_str = _sanitize_mermaid_text(tf_str)
+        mermaid_lines.append(
+            f'    OB["{safe_tf_str} {dir_label} Order Block ({touch_label})<br/>區間: {ob_bottom:.2f} ~ {ob_top:.2f} 元"]'
+        )
+        mermaid_lines.append("    P --> OB")
+        node_classes.append("    class OB obNode;")
+        parent_node = "OB"
+    else:
+        parent_node = "P"
+
+    if ob_direction == "NEUTRAL" or not (has_left or has_right):
+        mermaid_lines.append('    NO_SETUP["暫無有效策略點位<br/>建議等待 K 線同步或結構形成後再規劃"]')
+        mermaid_lines.append(f"    {parent_node} --> NO_SETUP")
+        node_classes.append("    class NO_SETUP neutralNode;")
+    else:
+        dir_action_label = "做多劇本" if ob_direction == "BULLISH" else "做空劇本"
+        mermaid_lines.append(f'    D{{"雙軌策略抉擇 ({dir_action_label})"}}')
+        mermaid_lines.append(f"    {parent_node} --> D")
+        node_classes.append("    class D decisionNode;")
+
+        if has_left:
+            left_title = "【左側限價掛多】" if ob_direction == "BULLISH" else "【左側限價掛空】"
+            left_entry_mermaid = _sanitize_mermaid_text(left_setup.get("entry_trigger")) or "N/A"
+            left_sl_mermaid = _sanitize_mermaid_text(
+                _format_price_with_pct(left_setup.get("stop_loss"), left_setup.get("risk_pct"), "-")
+            )
+            left_tp1_mermaid = _sanitize_mermaid_text(
+                _format_price_with_pct(left_setup.get("tp1"), left_setup.get("tp1_gain_pct"), "+")
+            )
+            left_tp2_mermaid = _sanitize_mermaid_text(
+                _format_price_with_pct(left_setup.get("tp2"), left_setup.get("tp2_gain_pct"), "+")
+            )
+            mermaid_lines.append(
+                f'    D -->|"劇本 A: 左側 POI"| L["{left_title}<br/>進場: {left_entry_mermaid}<br/>SL 停損: {left_sl_mermaid}"]'
+            )
+            mermaid_lines.append(f'    L_TP1["左側 TP1: {left_tp1_mermaid}<br/>(減碼 50% / 停損移至成本)"]')
+            mermaid_lines.append(f'    L_TP2["左側 TP2: {left_tp2_mermaid}<br/>(波段滿足全出)"]')
+            mermaid_lines.append("    L --> L_TP1 --> L_TP2")
+            node_classes.append("    class L leftNode;")
+            node_classes.append("    class L_TP1,L_TP2 tpNode;")
+        else:
+            mermaid_lines.append('    D -->|"劇本 A: 左側 POI"| L_NA["【左側限價掛單】<br/>暫無有效點位資料"]')
+            node_classes.append("    class L_NA neutralNode;")
+
+        if has_right:
+            right_title = "【右側結構翻多確認】" if ob_direction == "BULLISH" else "【右側結構跌破確認】"
+            right_trigger_mermaid = _sanitize_mermaid_text(right_setup.get("entry_trigger")) or "N/A"
+            right_sl_mermaid = _sanitize_mermaid_text(
+                _format_price_with_pct(right_setup.get("stop_loss"), right_setup.get("risk_pct"), "-")
+            )
+            right_tp1_mermaid = _sanitize_mermaid_text(
+                _format_price_with_pct(right_setup.get("tp1"), right_setup.get("tp1_gain_pct"), "+")
+            )
+            right_tp2_mermaid = _sanitize_mermaid_text(
+                _format_price_with_pct(right_setup.get("tp2"), right_setup.get("tp2_gain_pct"), "+")
+            )
+            mermaid_lines.append(
+                f'    D -->|"劇本 B: 右側確認"| R["{right_title}<br/>觸發: {right_trigger_mermaid}<br/>SL 停損: {right_sl_mermaid}"]'
+            )
+            mermaid_lines.append(f'    R_TP1["右側 TP1: {right_tp1_mermaid}<br/>(減碼 50% / 停損移至成本)"]')
+            mermaid_lines.append(f'    R_TP2["右側 TP2: {right_tp2_mermaid}<br/>(波段滿足全出)"]')
+            mermaid_lines.append("    R --> R_TP1 --> R_TP2")
+            node_classes.append("    class R rightNode;")
+            node_classes.append("    class R_TP1,R_TP2 tpNode;")
+        else:
+            mermaid_lines.append('    D -->|"劇本 B: 右側確認"| R_NA["【右側確認進場】<br/>暫無有效點位資料"]')
+            node_classes.append("    class R_NA neutralNode;")
+
+    mermaid_lines.extend([
+        "    classDef rootNode fill:#162033,stroke:#38bdf8,stroke-width:1.5px,color:#f1f5f9;",
+        "    classDef obNode fill:#172554,stroke:#60a5fa,stroke-width:1.5px,color:#e2e8f0;",
+        "    classDef decisionNode fill:#1e293b,stroke:#f59e0b,stroke-width:1.5px,color:#fef3c7;",
+        "    classDef leftNode fill:#0f2922,stroke:#00e676,stroke-width:1.5px,color:#ecfdf5;",
+        "    classDef rightNode fill:#172554,stroke:#38bdf8,stroke-width:1.5px,color:#eff6ff;",
+        "    classDef tpNode fill:#111827,stroke:#34d399,stroke-width:1.2px,color:#d1fae5;",
+        "    classDef neutralNode fill:#1e293b,stroke:#64748b,stroke-width:1.2px,color:#cbd5e1;",
+    ])
+    mermaid_lines.extend(node_classes)
+    mermaid_code = "\n".join(mermaid_lines)
+
+    # Consistent markdown_report formatting
+    left_entry_md = (
+        str(left_setup.get("entry_trigger")).strip()
+        if has_left and left_setup.get("entry_trigger") is not None and str(left_setup.get("entry_trigger")).strip()
+        else "N/A"
+    )
+    left_sl_md = _format_price_with_pct(left_setup.get("stop_loss"), left_setup.get("risk_pct"), "-") if has_left else "N/A"
+    left_tp1_md = _format_price_with_pct(left_setup.get("tp1"), left_setup.get("tp1_gain_pct"), "+") if has_left else "N/A"
+    left_tp2_md = _format_price_with_pct(left_setup.get("tp2"), left_setup.get("tp2_gain_pct"), "+") if has_left else "N/A"
+    left_sl_tbl = _format_price(left_setup.get("stop_loss")) if has_left else "N/A"
+    left_tp1_tbl = _format_price(left_setup.get("tp1")) if has_left else "N/A"
+    left_tp2_tbl = _format_price(left_setup.get("tp2")) if has_left else "N/A"
+
+    right_trigger_md = (
+        str(right_setup.get("entry_trigger")).strip()
+        if has_right and right_setup.get("entry_trigger") is not None and str(right_setup.get("entry_trigger")).strip()
+        else "N/A"
+    )
+    right_sl_md = _format_price_with_pct(right_setup.get("stop_loss"), right_setup.get("risk_pct"), "-") if has_right else "N/A"
+    right_tp1_md = _format_price_with_pct(right_setup.get("tp1"), right_setup.get("tp1_gain_pct"), "+") if has_right else "N/A"
+    right_tp2_md = _format_price_with_pct(right_setup.get("tp2"), right_setup.get("tp2_gain_pct"), "+") if has_right else "N/A"
+    right_sl_tbl = _format_price(right_setup.get("stop_loss")) if has_right else "N/A"
+    right_tp1_tbl = _format_price(right_setup.get("tp1")) if has_right else "N/A"
+    right_tp2_tbl = _format_price(right_setup.get("tp2")) if has_right else "N/A"
+
+    if ob_direction == "NEUTRAL" or not active_ob:
+        smc_summary = "尚無有效 Order Block 結構，建議等待 K 線同步或結構形成後再規劃。"
+    else:
+        dir_text = "多頭" if ob_direction == "BULLISH" else "空頭"
+        touch_text = "觸及中" if active_ob.get("is_touching") else "觀察中"
+        zone_text = "關鍵折價反應區" if ob_direction == "BULLISH" else "關鍵溢價壓力區"
+        if has_ob_bounds:
+            smc_summary = (
+                f"{tf_str} 關鍵 {dir_text} Order Block {touch_text}。"
+                f"結構區間落於 **{ob_bottom:.2f} ~ {ob_top:.2f} 元**，目前價格處於{zone_text}。"
+            )
+        else:
+            smc_summary = f"{tf_str} 關鍵 {dir_text} Order Block {touch_text}。結構區間暫無有效數值（N/A）。"
+
+    if ob_direction == "BULLISH":
+        right_plan_heading = "右側結構翻多確認"
+        right_trigger_hint = "（需配合盤中量能放大或 15M 線實體收過）"
+        left_trait = "最佳盈虧比、不追高"
+    elif ob_direction == "BEARISH":
+        right_plan_heading = "右側結構跌破確認"
+        right_trigger_hint = "（需配合盤中量能放大或 15M 線實體跌破）"
+        left_trait = "最佳盈虧比、不追空"
+    else:
+        right_plan_heading = "右側結構確認"
+        right_trigger_hint = ""
+        left_trait = "最佳盈虧比、限價佈局"
+
+    f_net_val = _finite_float(chips.get("foreign_net_5d"))
+    t_net_val = _finite_float(chips.get("trust_net_5d"))
+    rev_yoy_val = _finite_float(chips.get("revenue_yoy"))
+    pe_val = _finite_float(chips.get("pe_ratio"))
+    dy_val = _finite_float(chips.get("dividend_yield"))
+    pb_val = _finite_float(chips.get("pb_ratio"))
     rev_month = chips.get("revenue_month")
     chips_date = chips.get("chips_date")
 
-    f_net_str = f"{f_net_val:+,} 張" if f_net_val is not None else "N/A"
-    t_net_str = f"{t_net_val:+,} 張" if t_net_val is not None else "N/A"
+    f_net_str = f"{int(round(f_net_val)):+,} 張" if f_net_val is not None else "N/A"
+    t_net_str = f"{int(round(t_net_val)):+,} 張" if t_net_val is not None else "N/A"
     rev_yoy_str = f"{rev_yoy_val:+.2f}%" if rev_yoy_val is not None else "N/A"
     rev_month_label = f" ({rev_month} 月營收)" if rev_month else ""
     pe_str = f"{pe_val:.2f} 倍" if pe_val is not None else "N/A"
@@ -593,7 +823,7 @@ def get_stock_analysis_report(code: str):
 ---
 
 ### 一、 三維複合分析現況
-* **SMC 價格結構**：{tf_str} 關鍵 {'多頭' if ob_direction == 'BULLISH' else '空頭'} Order Block 觸及中。結構區間落於 **{active_ob.get('bottom', 0):.2f} ~ {active_ob.get('top', 0):.2f} 元**，目前價格處於關鍵折價反應區。
+* **SMC 價格結構**：{smc_summary}
 * **法人籌碼動態**：{chips.get('chip_tag', '📊 無籌碼數據')}{chips_date_label}，外資近 5 日買賣超 **{f_net_str}**，投信近 5 日買賣超 **{t_net_str}**。
 * **基本面與估值**：{chips.get('fund_tag', '📊 無財報數據')}{rev_month_label}，營收 YoY **{rev_yoy_str}**，本益比 **{pe_str}**，殖利率 **{dy_str}**。
 
@@ -601,45 +831,51 @@ def get_stock_analysis_report(code: str):
 
 ### 二、 雙軌進場計畫 (Dual Execution)
 * **【劇本 A：左側 POI 限價掛單】（追求極佳損益比）**
-  * **進場條件**：{left_entry}
-  * **風控停損 (SL)**：{left_sl}
-  * **目標一 (TP1)**：{left_tp1}（達標平倉 50%，停損上調至成本）
-  * **目標二 (TP2)**：{left_tp2}（波段滿足出清）
+  * **進場條件**：{left_entry_md}
+  * **風控停損 (SL)**：{left_sl_md}
+  * **目標一 (TP1)**：{left_tp1_md}（達標平倉 50%，停損上調至成本）
+  * **目標二 (TP2)**：{left_tp2_md}（波段滿足出清）
   * **預期損益比 (R:R)**：1:2 / 1:3
-* **【劇本 B：右側結構翻多確認】（追求資金週轉效率）**
-  * **觸發進場**：{right_trigger}（需配合盤中量能放大或 15M 線實體收過）
-  * **風控停損 (SL)**：{right_sl}
-  * **目標一 (TP1)**：{right_tp1}
-  * **目標二 (TP2)**：{right_tp2}
+* **【劇本 B：{right_plan_heading}】（追求資金週轉效率）**
+  * **觸發進場**：{right_trigger_md}{right_trigger_hint}
+  * **風控停損 (SL)**：{right_sl_md}
+  * **目標一 (TP1)**：{right_tp1_md}
+  * **目標二 (TP2)**：{right_tp2_md}
 
 ---
 
 ### 三、 綜合風控評估矩陣
 | 執行劇本 | 進場條件 | 硬停損 SL | 目標 TP1 (1:2) | 目標 TP2 (1:3) | 策略特質 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **劇本 A (左側)** | {left_entry} | {left_setup.get('stop_loss', 0):.2f} | {left_setup.get('tp1', 0):.2f} | {left_setup.get('tp2', 0):.2f} | 最佳盈虧比、不追高 |
-| **劇本 B (右側)** | {right_trigger} | {right_setup.get('stop_loss', 0):.2f} | {right_setup.get('tp1', 0):.2f} | {right_setup.get('tp2', 0):.2f} | 確認動能、勝率優先 |
+| **劇本 A (左側)** | {left_entry_md} | {left_sl_tbl} | {left_tp1_tbl} | {left_tp2_tbl} | {left_trait} |
+| **劇本 B (右側)** | {right_trigger_md} | {right_sl_tbl} | {right_tp1_tbl} | {right_tp2_tbl} | 確認動能、勝率優先 |
 """
+
+    safe_live_price = live_price_val if live_price_val is not None else "N/A"
+    change_rate_val = _finite_float(stock.get("change_rate"))
+    change_price_val = _finite_float(stock.get("change_price"))
+    sanitized_chips = _sanitize_json_value(chips)
+    sanitized_dual_setup = _sanitize_json_value(dual_setup)
 
     return {
         "code": code,
         "name": name,
-        "live_price": live_p,
-        "change_rate": stock.get("change_rate", 0),
-        "change_price": stock.get("change_price", 0),
+        "live_price": safe_live_price,
+        "change_rate": change_rate_val if change_rate_val is not None else 0.0,
+        "change_price": change_price_val if change_price_val is not None else 0.0,
         "active_tf": active_tf,
         "ob_direction": ob_direction,
-        "chips": chips,
+        "chips": sanitized_chips,
         "fundamentals": {
             "revenue_yoy": rev_yoy_val,
             "pe_ratio": pe_val,
             "dividend_yield": dy_val,
-            "pb_ratio": chips.get("pb_ratio"),
-            "revenue_month": rev_month,
-            "fund_tag": chips.get("fund_tag", ""),
-            "data_source": chips.get("data_source")
+            "pb_ratio": pb_val,
+            "revenue_month": _sanitize_json_value(rev_month),
+            "fund_tag": chips.get("fund_tag", "") if isinstance(chips.get("fund_tag"), str) else "",
+            "data_source": _sanitize_json_value(chips.get("data_source"))
         },
-        "dual_setup": dual_setup,
+        "dual_setup": sanitized_dual_setup,
         "mermaid_chart": mermaid_code,
         "markdown_report": markdown_report
     }
