@@ -1268,19 +1268,56 @@ def get_kbars(code: str, timeframe: str = "1k", limit: int = 500):
         conn.close()
 
 @app.get("/api/kbars/multi/{code}")
-def get_multi_kbars(code: str, limit: int = 1000, anchor_time: str = None):
-    """Gets historical K-bars for multiple timeframes (5k, 15k, 60k, 1d) in one call, optionally centered at anchor_time."""
+def get_multi_kbars(
+    code: str,
+    limit: int = 1000,
+    anchor_time: str = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+):
+    """Gets historical K-bars for multiple timeframes (5k, 15k, 60k, 1d) in one call, optionally centered at anchor_time or spanning start_date..end_date."""
     timeframes = ["5k", "15k", "60k", "1d"]
     conn = dsd.get_db_connection()
     result = {}
-    
+
     limit_before = int(limit * 0.8)
     limit_after = limit - limit_before
-    
+
+    range_start_dt = None
+    range_end_dt = None
+    if start_date and end_date:
+        try:
+            s_dt = pd.to_datetime(start_date)
+            e_dt = pd.to_datetime(end_date)
+            if pd.notna(s_dt) and pd.notna(e_dt) and s_dt <= e_dt:
+                range_start_dt = s_dt
+                range_end_dt = e_dt
+        except Exception:
+            range_start_dt = None
+            range_end_dt = None
+
+    range_cfg = {
+        "15k": (45, 6000),
+        "60k": (90, 2500),
+        "1d": (180, 1500),
+    }
+
     try:
         for tf in timeframes:
             table_name = f"stock{tf}"
-            if anchor_time:
+            if range_start_dt is not None and range_end_dt is not None and tf in range_cfg:
+                warmup_days, max_rows = range_cfg[tf]
+                start_buf_str = (range_start_dt - pd.Timedelta(days=warmup_days)).strftime("%Y-%m-%d")
+                end_buf_str = (range_end_dt + pd.Timedelta(days=10)).strftime("%Y-%m-%d") + " 23:59:59"
+                query_range = f"""
+                    SELECT ts as time, open, high, low, close, volume
+                    FROM {table_name}
+                    WHERE code = ? AND ts >= ? AND ts <= ?
+                    ORDER BY ts ASC
+                    LIMIT ?
+                """
+                rows = conn.execute(query_range, (code, start_buf_str, end_buf_str, max_rows)).fetchall()
+            elif anchor_time:
                 # 取得 anchor_time 之前的數據 (時間 DESC，需反轉為 ASC)
                 query_before = f"""
                     SELECT ts as time, open, high, low, close, volume
@@ -1303,6 +1340,20 @@ def get_multi_kbars(code: str, limit: int = 1000, anchor_time: str = None):
                 rows_after = conn.execute(query_after, (code, anchor_time, limit_after)).fetchall()
                 
                 rows = rows_before + rows_after
+            elif range_end_dt is not None:
+                end_buf_str = (range_end_dt + pd.Timedelta(days=10)).strftime("%Y-%m-%d") + " 23:59:59"
+                query = f"""
+                    SELECT ts as time, open, high, low, close, volume
+                    FROM (
+                        SELECT ts, open, high, low, close, volume
+                        FROM {table_name}
+                        WHERE code = ? AND ts <= ?
+                        ORDER BY ts DESC
+                        LIMIT ?
+                    )
+                    ORDER BY ts ASC
+                """
+                rows = conn.execute(query, (code, end_buf_str, limit)).fetchall()
             else:
                 query = f"""
                     SELECT ts as time, open, high, low, close, volume

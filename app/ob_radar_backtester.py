@@ -936,6 +936,17 @@ def run_ob_radar_backtest(
                                         "pa_type": pa_name or "EMA20回踩",
                                         "ob_key": None,
                                         "same_bar_entry": False,
+                                        "resonance_ctx": {
+                                            "ema20_60k": round(_safe_float(ema_20_60), 2) if np.isfinite(ema_20_60) else None,
+                                            "ema50_60k": round(_safe_float(ema_50_60), 2) if np.isfinite(ema_50_60) else None,
+                                            "dr_high": round(_safe_float(dr_h), 2) if dr_valid else None,
+                                            "dr_mid": round(_safe_float(dr_m), 2) if dr_valid else None,
+                                            "dr_low": round(_safe_float(dr_l), 2) if dr_valid else None,
+                                            "ema20_15k": round(_safe_float(ema20_15), 2) if np.isfinite(ema20_15) else None,
+                                            "is_in_discount": bool(is_in_discount),
+                                            "is_dr_sweep": bool(is_dr_sweep),
+                                            "is_ob_touch": bool(is_ob_touch),
+                                        },
                                     }
 
         elif s_mode == "left_poi":
@@ -1116,6 +1127,7 @@ def run_ob_radar_backtest(
         current_sl = sl_p
         be_active = False
         tp1_hit = False
+        tp1_time = None
         tp2_hit = False
         partial_split = False
 
@@ -1196,6 +1208,8 @@ def run_ob_radar_backtest(
                         hit_tp1 = (k_high >= tp1_p) if sig_dir == "LONG" else (k_low <= tp1_p)
                         if hit_tp1:
                             tp1_hit = True
+                            if tp1_time is None:
+                                tp1_time = ts_str_arr[k]
                             lots = remaining_shares // 1000
                             if lots == 1:
                                 if sig_dir == "LONG":
@@ -1275,6 +1289,8 @@ def run_ob_radar_backtest(
                     hit_tp1 = (k_high >= tp1_p) if sig_dir == "LONG" else (k_low <= tp1_p)
                     if hit_tp1:
                         tp1_hit = True
+                        if tp1_time is None:
+                            tp1_time = ts_str_arr[k]
                         if sig_dir == "LONG":
                             c1 = tp1_p * remaining_shares * (fee_rate + tax_rate)
                             balance += (tp1_p * remaining_shares) - c1
@@ -1293,6 +1309,8 @@ def run_ob_radar_backtest(
                         hit_tp1 = (k_high >= tp1_p) if sig_dir == "LONG" else (k_low <= tp1_p)
                         if hit_tp1:
                             tp1_hit = True
+                            if tp1_time is None:
+                                tp1_time = ts_str_arr[k]
                     if breakeven_rr > 0 and not be_active:
                         hit_be = (k_high >= ep + breakeven_rr * risk_u) if sig_dir == "LONG" else (k_low <= ep - breakeven_rr * risk_u)
                         if hit_be:
@@ -1373,9 +1391,11 @@ def run_ob_radar_backtest(
             "pnl": round(_safe_float(pnl), 2),
             "pnl_pct": round(_safe_float(pnl_pct), 2),
             "tp1_hit": bool(tp1_hit),
+            "tp1_time": tp1_time,
             "tp2_hit": bool(tp2_hit),
             "exit_reason": exit_reason,
             "type": "WIN" if pnl > 0 else "LOSS",
+            "resonance_ctx": signal.get("resonance_ctx"),
         })
 
         _record_daily_equity(date_str_arr[exit_idx], balance)
