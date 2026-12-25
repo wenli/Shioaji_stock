@@ -143,6 +143,15 @@ flowchart LR
 > 核心代表股（如 `2454`、`5351`、`0050`、`2317`）在順勢折價／清掃共振下的實測勝率可達 **80% ~ 90%**。
 > 完整實證數據：[高勝率策略 12,960 次實證報告](docs/high_winrate_smc_results_report.md) ｜ [SMC 50 檔優化報告](docs/smc_strategy_report.md) ｜ [四大策略評比報告](docs/best_taiwan_strategy_report.md)
 
+### 最新 S+/A 高勝率共振（60K 斜率 + 15K 收盤確認）實測對比
+*(全部 57 檔自選股 `Shioaji.db`、`2025-07-01` ~ `2026-12-24`、`split_tp` 1.5/2.0、跨日波段最多 5 天；樣本外 OOS 為 `2026-07-01` ~ `2026-12-24`)*
+
+| 評級 | 全期勝率 (前 → 後) | 全期 PF (前 → 後) | 平均報酬率 | 平均最大回撤 | 樣本外 (OOS) 勝率 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **⭐ S+** | `44.04%` → **`58.98%`** | `0.79` → **`1.37`** | `-19.97%` → **`+4.06%`** | `28.08%` → **`5.49%`** | `40.44%` → **`56.36%`** |
+| **💎 A** | `42.93%` → **`57.80%`** | `0.77` → **`1.35`** | **`+3.26%`** | **`5.42%`** | `40.03%` → **`59.89%`** |
+| **🔥 S+_A** | `43.26%` → **`59.12%`** | `0.77` → **`1.38`** | `-26.90%` → **`+6.99%`** | `33.17%` → **`7.19%`** | `40.34%` → **`58.35%`** |
+
 ---
 
 ## 🔧 技術參考（點擊展開）
@@ -173,6 +182,7 @@ Shioaji_stock/
 │   ├── user_guide.md                  # 完整操作手冊 (含最新實戰截圖、日常 SOP、策略科普與 FAQ)
 │   ├── images/                        # 系統實戰截圖 (追蹤清單 / OB 雷達 / 四宮格 / 單檔與批次排行)
 │   └── *.md                           # 系統規格書與台股量化實證研究報告
+├── tests/                             # 隔離自動化測試 (決策流程圖 / 高勝率共振 / Playwright E2E)
 ├── data/                              # SQLite 資料庫目錄 (Shioaji.db / Y.db，受 .gitignore 保護)
 ├── CHANGELOG.md                       # 完整版本更新歷史
 └── requirements.txt                   # Python 套件依賴
@@ -201,10 +211,10 @@ Shioaji_stock/
 
 ## 🛠️ 近期重點更新
 
+* **#32 🏆 高勝率共振 (S+/A) 升級為 60K 斜率 + 15K 收盤確認**：[smc_detector.py](app/smc_detector.py) 與 [ob_radar_backtester.py](app/ob_radar_backtester.py) 導入 60K EMA20 正斜率、15K 收盤量價確認、15K 結構止損與費後保本移損，57 檔自選股全期 **S+ 勝率躍升至 `58.98%` (+14.94 pp)、A 級 `57.80%` (+14.87 pp)、S+_A `59.12%` (+15.86 pp)**（PF `1.38`，獲利檔數 `41/57`），並新增 `tests/test_high_winrate_resonance.py` 回歸測試。
+* **#31 🧭 戰略分析彈窗 Mermaid SVG 決策路徑流程圖**：[main.py](app/main.py) 完整隔離左右雙軌 TP1/TP2 價位、支援多空／無 OB 分支與 `NaN`/`Inf` 清理；[index.html](frontend/index.html) 改用 `mermaid@11.4.1` 渲染可視 SVG，支援離線降級與快速切換競態防護，附完整單元與 Playwright E2E 測試。
 * **#30 🎛️ 回測參數防呆、操作手冊翻新與最新實戰截圖**：[backtest.html](frontend/backtest.html) 初始資金預設升級為 `200萬`（附 50/100/200/500 萬快捷鈕）、支援 `2.8 折` 細步進與 `localStorage` 自動記憶；[user_guide.md](docs/user_guide.md) 全面同步日常 SOP、FAQ 並嵌入 5 張最新 `1440×900` 系統實戰截圖。
 * **#29 🛰️ OB 觸及即時雷達策略專用回測系統**：新增 [ob_radar_backtester.py](app/ob_radar_backtester.py) 與改版 [backtest.html](frontend/backtest.html)，專注三大雷達實戰模式、動能濾網、嚴格整張分批停利與全體自選股排行下鑽，首頁雷達卡支援一鍵「歷史回測」。
-* **#28 🎯 圖表入場點位價位線**：[chart.html](frontend/chart.html) 新增 `入場點位` 開關與 `左側 POI / 右側突破 / 共振計畫` 切換，直接繪製 Entry / SL / TP1 / TP2 水平線。
-* **#26 📊 官方真實基本面與法人籌碼**：全面改接 TWSE/TPEX 官方 API、`N/A` 防造假、手動刷新與平日 `15:30` 自動排程。
 
 > 完整歷史變更紀錄請參閱 [CHANGELOG.md](CHANGELOG.md)。
 
