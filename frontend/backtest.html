@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OB 觸及即時雷達 · 策略專用回測系統</title>
+    <link rel="icon" href="data:,">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,7 +40,7 @@
             background: radial-gradient(circle at top right, #1b2030 0%, #08090c 72%);
             color: var(--text-primary);
             min-height: 100vh;
-            padding: 2rem 1.5rem;
+            padding: 1.5rem 1.25rem;
             display: flex;
             justify-content: center;
             align-items: flex-start;
@@ -50,7 +51,8 @@
             max-width: 1480px;
             display: flex;
             flex-direction: column;
-            gap: 1.75rem;
+            gap: 1.5rem;
+            min-width: 0;
         }
 
         /* Header */
@@ -106,7 +108,21 @@
         .header-actions {
             display: flex;
             align-items: center;
+            flex-wrap: wrap;
             gap: 0.75rem;
+        }
+
+        @media (max-width: 1024px) {
+            body {
+                padding: 1rem;
+            }
+            header {
+                padding: 1.05rem 1.2rem;
+            }
+            .header-actions {
+                width: 100%;
+                justify-content: space-between;
+            }
         }
 
         .lot-rule-pill {
@@ -147,9 +163,16 @@
         /* Main Workspace */
         .workspace {
             display: grid;
-            grid-template-columns: 400px 1fr;
-            gap: 1.75rem;
+            grid-template-columns: 380px 1fr;
+            gap: 1.5rem;
             align-items: flex-start;
+        }
+
+        @media (max-width: 1360px) and (min-width: 1101px) {
+            .workspace {
+                grid-template-columns: 360px 1fr;
+                gap: 1.25rem;
+            }
         }
 
         @media (max-width: 1100px) {
@@ -165,17 +188,43 @@
             border: 1px solid var(--border-color);
             border-radius: 20px;
             box-shadow: var(--glass-glow);
-            padding: 1.5rem;
+            padding: 1.35rem 1.35rem 0;
             display: flex;
             flex-direction: column;
-            gap: 1.15rem;
+            gap: 1rem;
             position: sticky;
-            top: 1.5rem;
+            top: 1.25rem;
+            max-height: calc(100vh - 2.5rem);
+            overflow-y: auto;
+        }
+
+        .panel-submit-footer {
+            position: sticky;
+            bottom: 0;
+            margin: 0.5rem -1.35rem 0;
+            padding: 0.85rem 1.35rem 1.25rem;
+            background: rgba(16, 20, 30, 0.96);
+            backdrop-filter: blur(12px);
+            border-top: 1px solid var(--border-color);
+            border-radius: 0 0 20px 20px;
+            z-index: 6;
         }
 
         @media (max-width: 1100px) {
             .control-panel {
                 position: static;
+                max-height: none;
+                overflow-y: visible;
+                padding: 1.35rem;
+            }
+            .panel-submit-footer {
+                position: static;
+                margin: 1rem 0 0;
+                padding: 0;
+                background: transparent;
+                backdrop-filter: none;
+                border-top: none;
+                border-radius: 0;
             }
         }
 
@@ -744,11 +793,179 @@
             display: inline-block;
         }
 
+        .grade-badge-splus {
+            background: rgba(255, 215, 0, 0.14);
+            color: #fde047;
+            border-color: rgba(255, 215, 0, 0.55);
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.16);
+        }
+
+        .grade-badge-a {
+            background: rgba(56, 189, 248, 0.14);
+            color: #7dd3fc;
+            border-color: rgba(56, 189, 248, 0.5);
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.14);
+        }
+
+        .btn-quick {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.34rem 0.78rem;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 215, 0, 0.42);
+            background: rgba(255, 215, 0, 0.12);
+            color: #fde047;
+            font-size: 0.76rem;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-quick:hover {
+            background: rgba(255, 215, 0, 0.22);
+            border-color: #ffd700;
+            box-shadow: 0 0 12px rgba(255, 215, 0, 0.25);
+            color: #fff;
+        }
+
         .plan-cell {
             font-family: monospace;
-            font-size: 0.74rem;
+            font-size: 0.71rem;
             color: var(--text-secondary);
-            line-height: 1.4;
+            line-height: 1.3;
+        }
+
+        .btn-back-batch {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.36rem 0.8rem;
+            border-radius: 999px;
+            border: 1px solid rgba(0, 242, 254, 0.4);
+            background: rgba(0, 242, 254, 0.1);
+            color: var(--neon-blue);
+            font-size: 0.78rem;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-back-batch:hover {
+            background: rgba(0, 242, 254, 0.2);
+            border-color: var(--neon-blue);
+            color: #fff;
+        }
+
+        /* Trade Log Quick Filter Bar */
+        .trade-filter-bar {
+            display: none;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            margin-bottom: 0.85rem;
+            padding: 0.55rem 0.75rem;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.28);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .trade-filter-label {
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            margin-right: 0.25rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .filter-pill-btn {
+            border: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-secondary);
+            padding: 0.28rem 0.7rem;
+            border-radius: 999px;
+            font-family: inherit;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+
+        .filter-pill-btn:hover:not(:disabled) {
+            border-color: rgba(0, 242, 254, 0.45);
+            color: #fff;
+        }
+
+        .filter-pill-btn.active {
+            background: rgba(0, 242, 254, 0.16);
+            border-color: var(--neon-blue);
+            color: var(--neon-blue);
+            box-shadow: 0 0 10px rgba(0, 242, 254, 0.16);
+        }
+
+        .filter-pill-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* Compact Trade Log Table & Sticky Review Action Column */
+        #trade-log-table {
+            font-size: 0.8rem;
+        }
+
+        #trade-log-table th,
+        #trade-log-table td {
+            padding: 0.6rem 0.48rem;
+        }
+
+        #trade-log-table th.col-review-action {
+            position: sticky;
+            right: 0;
+            z-index: 12;
+            background: #121621;
+            text-align: center;
+            box-shadow: -6px 0 12px rgba(0, 0, 0, 0.35);
+        }
+
+        #trade-log-table td.col-review-action {
+            position: sticky;
+            right: 0;
+            z-index: 4;
+            background: #131723;
+            text-align: center;
+            box-shadow: -6px 0 12px rgba(0, 0, 0, 0.35);
+        }
+
+        #trade-log-table tbody.clickable-rows tr:hover td.col-review-action {
+            background-color: #132c3c !important;
+        }
+
+        .btn-row-review {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.28rem 0.56rem;
+            border-radius: 7px;
+            border: 1px solid rgba(0, 242, 254, 0.42);
+            background: rgba(0, 242, 254, 0.12);
+            color: var(--neon-blue);
+            font-size: 0.74rem;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.18s ease;
+        }
+
+        .btn-row-review:hover {
+            background: rgba(0, 242, 254, 0.24);
+            border-color: var(--neon-blue);
+            color: #fff;
+            box-shadow: 0 0 10px rgba(0, 242, 254, 0.22);
         }
 
         /* Empty state */
@@ -883,7 +1100,7 @@
                                 <span>⭐ 高勝率共振 (S+/A 級)</span>
                                 <span class="strategy-rr-tag">1:1.5 / 1:2.0</span>
                             </div>
-                            <div class="strategy-card-desc">60K EMA20 順勢 ＋ DR 折價區/OB ＋ 5K Galen Woods PA (純做多)</div>
+                            <div class="strategy-card-desc">60K EMA20 斜率順勢 ＋ DR 折價區/OB ＋ 15K 收盤 PA/回踩 (純做多)</div>
                         </div>
                         <div class="strategy-card" id="card-left_poi" onclick="setStrategyMode('left_poi')">
                             <div class="strategy-card-top">
@@ -907,12 +1124,13 @@
                             <div class="form-group">
                                 <label for="backtest-grade">共振評級門檻</label>
                                 <select id="backtest-grade">
-                                    <option value="S+" selected>僅 S+ 級 (含 5K PA 確認)</option>
+                                    <option value="S+" selected>僅 S+ 級 (含 15K PA 收盤確認)</option>
+                                    <option value="A">僅 A 級 (60K 多頭 + 15K EMA20 回踩)</option>
                                     <option value="S+_A">S+ 與 A 級 (結構順勢皆測)</option>
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label for="backtest-pa-filter">5K PA 觸發型態</label>
+                                <label for="backtest-pa-filter">15K PA 觸發型態</label>
                                 <select id="backtest-pa-filter">
                                     <option value="all" selected>全部 (TBF / Pin / 吞噬)</option>
                                     <option value="tbf_or_pin">TBF + Pinbar</option>
@@ -1037,14 +1255,16 @@
                         <button type="button" class="quick-date-btn" data-balance="5000000" onclick="setQuickBalance(5000000)">500萬</button>
                     </div>
 
-                    <div class="form-group" style="margin-bottom: 1.15rem;">
+                    <div class="form-group" style="margin-bottom: 0.75rem;">
                         <label for="backtest-fee-discount">券商手續費折讓 (例：6 折=0.60、2.8 折=0.28)</label>
                         <input type="number" id="backtest-fee-discount" required min="0.1" max="1.0" step="0.01" value="0.60">
                     </div>
 
-                    <button type="submit" id="run-btn" class="btn btn-primary">
-                        <i class="fa-solid fa-play"></i> <span id="run-btn-text">執行單檔 OB 雷達回測</span>
-                    </button>
+                    <div class="panel-submit-footer">
+                        <button type="submit" id="run-btn" class="btn btn-primary">
+                            <i class="fa-solid fa-play"></i> <span id="run-btn-text">執行單檔 OB 雷達回測</span>
+                        </button>
+                    </div>
                 </form>
             </div>
 
@@ -1135,7 +1355,12 @@
                             <span class="pill-badge" id="single-mode-badge">模式</span>
                             <span class="pill-badge pill-warn" id="single-skipped-badge" style="display: none;">略過 0 筆（不足 1 張）</span>
                         </div>
-                        <span style="font-size: 0.78rem; color: var(--text-secondary);" id="single-config-sub"></span>
+                        <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                            <span style="font-size: 0.78rem; color: var(--text-secondary);" id="single-config-sub"></span>
+                            <button type="button" id="back-to-batch-btn" class="btn-back-batch" onclick="scrollBackToBatch()" style="display: none;">
+                                <i class="fa-solid fa-arrow-up"></i> 回到排行榜
+                            </button>
+                        </div>
                     </div>
 
                     <!-- KPI Grid -->
@@ -1236,10 +1461,23 @@
                     <div class="log-card">
                         <div class="card-header-row">
                             <h2><i class="fa-solid fa-table-list" style="color: var(--neon-blue);"></i> 詳細交易日誌 <span style="font-size: 0.78rem; font-weight: 400; color: var(--text-secondary);">（點擊任一筆交易可開啟圖表覆盤）</span></h2>
-                            <span class="pill-badge" id="log-count">0 筆記錄</span>
+                            <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+                                <button type="button" id="open-all-review-btn" class="btn-quick" onclick="openChartReview(-1, 'all')" style="display:none;">
+                                    <i class="fa-solid fa-map-location-dot"></i> 全筆圖表總覽
+                                </button>
+                                <span class="pill-badge" id="log-count">0 筆記錄</span>
+                            </div>
+                        </div>
+                        <div id="trade-filter-bar" class="trade-filter-bar">
+                            <span class="trade-filter-label"><i class="fa-solid fa-filter"></i> 快速篩選</span>
+                            <button type="button" class="filter-pill-btn active" data-filter="all" onclick="setTradeFilter('all')">全部</button>
+                            <button type="button" class="filter-pill-btn" data-filter="win" onclick="setTradeFilter('win')">僅獲利</button>
+                            <button type="button" class="filter-pill-btn" data-filter="loss" onclick="setTradeFilter('loss')">僅虧損</button>
+                            <button type="button" class="filter-pill-btn" data-filter="splus" onclick="setTradeFilter('splus')">S+</button>
+                            <button type="button" class="filter-pill-btn" data-filter="a" onclick="setTradeFilter('a')">A</button>
                         </div>
                         <div class="table-responsive">
-                            <table>
+                            <table id="trade-log-table">
                                 <thead>
                                     <tr>
                                         <th>#</th>
@@ -1254,6 +1492,7 @@
                                         <th>出場原因</th>
                                         <th>單筆損益</th>
                                         <th>報酬率</th>
+                                        <th class="col-review-action">覆盤</th>
                                     </tr>
                                 </thead>
                                 <tbody id="log-body" class="clickable-rows"></tbody>
@@ -1279,6 +1518,11 @@
         let batchRows = [];
         let batchSortKey = 'total_return_pct';
         let batchSortAsc = false;
+        let lastSingleBacktestData = null;
+        let activeTradeFilter = 'all';
+
+        const REVIEW_STORAGE_PREFIX = 'ob_backtest_review_';
+        const REVIEW_LATEST_KEY = 'ob_backtest_review_latest';
 
         const MODE_LABELS = {
             resonance: '⭐ 高勝率共振 (S+/A)',
@@ -1556,7 +1800,7 @@
                 if (hideBatch) {
                     document.getElementById('batch-results-wrapper').style.display = 'none';
                 }
-                renderSingleResults(data);
+                renderSingleResults(data, !hideBatch);
                 showToast(`${data.code} ${data.name} 回測完成！`, 'success');
 
                 if (!hideBatch) {
@@ -1691,9 +1935,48 @@
             });
         }
 
-        function renderSingleResults(data) {
+        function scrollBackToBatch() {
+            const batchEl = document.getElementById('batch-results-wrapper');
+            if (batchEl && batchEl.style.display !== 'none') {
+                batchEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        function syncTradeFilterBar(trades, mode) {
+            const bar = document.getElementById('trade-filter-bar');
+            if (!bar) return;
+            const hasTrades = Array.isArray(trades) && trades.length > 0;
+            bar.style.display = hasTrades ? 'flex' : 'none';
+            const isRes = mode === 'resonance';
+            bar.querySelectorAll('.filter-pill-btn').forEach(btn => {
+                const f = btn.dataset.filter;
+                if (f === 'splus' || f === 'a') {
+                    btn.style.display = isRes ? '' : 'none';
+                    btn.disabled = !isRes;
+                }
+                btn.classList.toggle('active', f === activeTradeFilter);
+            });
+        }
+
+        function setTradeFilter(filterKey) {
+            activeTradeFilter = filterKey || 'all';
+            document.querySelectorAll('#trade-filter-bar .filter-pill-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.filter === activeTradeFilter);
+            });
+            const trades = lastSingleBacktestData?.trades || [];
+            const code = lastSingleBacktestData?.code || '';
+            renderTradesLog(trades, code);
+        }
+
+        function renderSingleResults(data, openedFromBatch = false) {
             document.getElementById('results-placeholder').style.display = 'none';
             document.getElementById('results-wrapper').style.display = 'flex';
+
+            const backToBatchBtn = document.getElementById('back-to-batch-btn');
+            if (backToBatchBtn) {
+                const batchVisible = document.getElementById('batch-results-wrapper')?.style.display !== 'none';
+                backToBatchBtn.style.display = (openedFromBatch && batchVisible) ? 'inline-flex' : 'none';
+            }
 
             const s = data.summary;
             const cfg = data.config || {};
@@ -1730,9 +2013,104 @@
             document.getElementById('stat-sharpe').textContent = s.sharpe_ratio.toFixed(2);
             document.getElementById('stat-final').textContent = s.final_balance.toLocaleString('zh-TW', { maximumFractionDigits: 0 });
 
+            lastSingleBacktestData = {
+                code: data.code,
+                name: data.name || data.code,
+                start_date: cfg.start_date || document.getElementById('backtest-start').value,
+                end_date: cfg.end_date || document.getElementById('backtest-end').value,
+                strategy_mode: cfg.strategy_mode || strategyMode,
+                grade_filter: cfg.grade_filter || document.getElementById('backtest-grade').value,
+                trades: Array.isArray(data.trades) ? data.trades : [],
+            };
+
+            activeTradeFilter = 'all';
+            syncTradeFilterBar(lastSingleBacktestData.trades, lastSingleBacktestData.strategy_mode);
+
+            const allReviewBtn = document.getElementById('open-all-review-btn');
+            if (allReviewBtn) {
+                allReviewBtn.style.display = lastSingleBacktestData.trades.length > 0 ? 'inline-flex' : 'none';
+            }
+
             renderChart(data.equity_curve || []);
             renderBreakdowns(data.breakdowns || {});
             renderTradesLog(data.trades || [], data.code);
+        }
+
+        function saveReviewSession(payload) {
+            try {
+                localStorage.setItem(REVIEW_LATEST_KEY, JSON.stringify(payload));
+                localStorage.setItem(`${REVIEW_STORAGE_PREFIX}${payload.id}`, JSON.stringify(payload));
+
+                // Prune old review session keys (keep newest 5)
+                const keys = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k && k.startsWith(REVIEW_STORAGE_PREFIX) && k !== REVIEW_LATEST_KEY) {
+                        keys.push(k);
+                    }
+                }
+                keys.sort();
+                while (keys.length > 5) {
+                    const oldest = keys.shift();
+                    localStorage.removeItem(oldest);
+                }
+            } catch (err) {
+                console.warn('無法寫入覆盤 localStorage:', err);
+            }
+        }
+
+        function openChartReview(tradeIdx, viewMode = 'single') {
+            if (!lastSingleBacktestData || !lastSingleBacktestData.trades || lastSingleBacktestData.trades.length === 0) {
+                return;
+            }
+            const trades = lastSingleBacktestData.trades;
+            const actualIdx = (tradeIdx >= 0 && tradeIdx < trades.length) ? tradeIdx : trades.length - 1;
+            const trade = trades[actualIdx];
+            const reviewId = `${Date.now()}_${lastSingleBacktestData.code}`;
+
+            saveReviewSession({
+                id: reviewId,
+                code: lastSingleBacktestData.code,
+                name: lastSingleBacktestData.name,
+                start_date: lastSingleBacktestData.start_date,
+                end_date: lastSingleBacktestData.end_date,
+                strategy_mode: lastSingleBacktestData.strategy_mode,
+                grade_filter: lastSingleBacktestData.grade_filter,
+                trades: trades,
+                created_at: new Date().toISOString(),
+            });
+
+            let chartTf = '15k';
+            const tfRaw = String(trade.trigger_tf || '').toLowerCase();
+            if (['5k', '15k', '60k', '1d'].includes(tfRaw)) {
+                chartTf = tfRaw;
+            } else if (tfRaw.includes('15k')) {
+                chartTf = '15k';
+            }
+
+            const qp = new URLSearchParams({
+                reviewId: reviewId,
+                view: viewMode,
+                tradeIdx: String(actualIdx),
+                entryTime: trade.entry_time || '',
+                exitTime: trade.exit_time || '',
+                entryPrice: String(trade.entry_price ?? ''),
+                exitPrice: String(trade.exit_price ?? ''),
+                sl: String(trade.sl_price ?? ''),
+                tp1: String(trade.tp1_price ?? ''),
+                tp2: String(trade.tp2_price ?? ''),
+                tp1Time: trade.tp1_time || '',
+                grade: trade.signal_grade || '',
+                signal: trade.signal_label || '',
+                pa: trade.pa_type || '',
+                dir: trade.direction || 'LONG',
+                exitReason: trade.exit_reason || '',
+                pnl: String(trade.pnl ?? ''),
+                pnlPct: String(trade.pnl_pct ?? ''),
+                tf: chartTf,
+            });
+
+            window.open(`/chart/${encodeURIComponent(lastSingleBacktestData.code)}?${qp.toString()}`, '_blank');
         }
 
         function renderChart(curveData) {
@@ -1848,13 +2226,39 @@
 
         function renderTradesLog(trades, code) {
             const body = document.getElementById('log-body');
-            document.getElementById('log-count').textContent = `${trades.length} 筆記錄`;
+            const allTrades = Array.isArray(trades) ? trades : [];
 
-            if (trades.length === 0) {
+            if (allTrades.length === 0) {
+                document.getElementById('log-count').textContent = '0 筆記錄';
                 body.innerHTML = `
                     <tr>
-                        <td colspan="12" style="text-align: center; color: var(--text-secondary); padding: 2.5rem 0;">
+                        <td colspan="13" style="text-align: center; color: var(--text-secondary); padding: 2.5rem 0;">
                             此條件區間內無符合 OB 雷達進場條件之整張交易（可檢查上方略過提示、放寬日期或關閉動能濾網）。
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            const indexedTrades = allTrades.map((trade, originalIdx) => ({ trade, originalIdx }));
+            const filteredTrades = indexedTrades.filter(({ trade }) => {
+                if (activeTradeFilter === 'win') return trade.pnl > 0;
+                if (activeTradeFilter === 'loss') return trade.pnl < 0;
+                if (activeTradeFilter === 'splus') return trade.signal_grade === 'S+';
+                if (activeTradeFilter === 'a') return trade.signal_grade === 'A';
+                return true;
+            });
+
+            document.getElementById('log-count').textContent =
+                activeTradeFilter === 'all'
+                    ? `${allTrades.length} 筆記錄`
+                    : `${filteredTrades.length} / ${allTrades.length} 筆記錄`;
+
+            if (filteredTrades.length === 0) {
+                body.innerHTML = `
+                    <tr>
+                        <td colspan="13" style="text-align: center; color: var(--text-secondary); padding: 2.2rem 0;">
+                            目前篩選條件下無符合的交易記錄，請切換上方篩選標籤。
                         </td>
                     </tr>
                 `;
@@ -1864,7 +2268,7 @@
             body.innerHTML = '';
             const fmtTime = ts => ts ? ts.substring(5, 16) : '-';
 
-            trades.forEach(trade => {
+            filteredTrades.forEach(({ trade, originalIdx }) => {
                 const tr = document.createElement('tr');
                 const isWin = trade.pnl > 0;
                 const sign = isWin ? '+' : '';
@@ -1873,10 +2277,17 @@
                     ? '<span style="color: var(--neon-green); font-weight:700;">做多</span>'
                     : '<span style="color: var(--neon-red); font-weight:700;">做空</span>';
 
+                let signalBadgeHtml = `<span class="signal-tag">${trade.signal_label}</span>`;
+                if (trade.signal_grade === 'S+') {
+                    signalBadgeHtml = `<span class="signal-tag grade-badge-splus">⭐ ${trade.signal_label}</span>`;
+                } else if (trade.signal_grade === 'A') {
+                    signalBadgeHtml = `<span class="signal-tag grade-badge-a">💎 ${trade.signal_label}</span>`;
+                }
+
                 tr.innerHTML = `
                     <td>${trade.trade_no}</td>
                     <td>${dirLabel}</td>
-                    <td><span class="signal-tag">${trade.signal_label}</span></td>
+                    <td>${signalBadgeHtml}</td>
                     <td style="font-family: monospace;">${fmtTime(trade.entry_time)}</td>
                     <td style="font-weight: 700;">${trade.entry_price.toFixed(2)}</td>
                     <td style="font-family: monospace;">${trade.lots} 張</td>
@@ -1889,16 +2300,15 @@
                     <td>${formatExitReasonBadge(trade.exit_reason)}</td>
                     <td style="font-weight: 700; color: ${pnlColor}; font-family: monospace;">${sign}${trade.pnl.toLocaleString('zh-TW', { maximumFractionDigits: 0 })}</td>
                     <td style="font-weight: 700; color: ${pnlColor}; font-family: monospace;">${sign}${trade.pnl_pct.toFixed(2)}%</td>
+                    <td class="col-review-action">
+                        <button type="button" class="btn-row-review" onclick="event.stopPropagation(); openChartReview(${originalIdx}, 'single');">
+                            <i class="fa-solid fa-chart-line"></i> 圖表
+                        </button>
+                    </td>
                 `;
 
                 tr.addEventListener('click', () => {
-                    let chartTf = '5k';
-                    const tfLower = (trade.trigger_tf || '').toLowerCase();
-                    if (['5k', '15k', '60k', '1d'].includes(tfLower)) {
-                        chartTf = tfLower;
-                    }
-                    const url = `/chart/${encodeURIComponent(code)}?entryTime=${encodeURIComponent(trade.entry_time)}&exitTime=${encodeURIComponent(trade.exit_time)}&entryPrice=${trade.entry_price}&exitPrice=${trade.exit_price}&tf=${chartTf}`;
-                    window.open(url, '_blank');
+                    openChartReview(originalIdx, 'single');
                 });
 
                 body.appendChild(tr);
