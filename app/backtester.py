@@ -38,9 +38,101 @@ def run_backtest(
 ) -> dict:
     """
     Runs trading strategy backtest on the SQLite data.
-    Supports strategies: 'smc', 'ema_cross', 'bollinger_bands', 'kd_indicator'.
+    Supports strategies: 'smc', 'ema_cross', 'bollinger_bands', 'kd_indicator', 'high_winrate_resonance'.
     Supports HTF: '1d', '60k'.
     """
+    s_name = (strategy_name or "smc").lower().strip()
+    if s_name in ("high_winrate_resonance", "resonance"):
+        from app import ob_radar_backtester
+
+        tp2_rr_val = max(0.3, float(rr_ratio))
+        tp1_rr_val = 1.5 if tp2_rr_val >= 1.5 else round(max(0.3, tp2_rr_val * 0.75), 2)
+
+        res = ob_radar_backtester.run_ob_radar_backtest(
+            code=code,
+            start_date=start_date,
+            end_date=end_date,
+            strategy_mode="resonance",
+            grade_filter="S+_A",
+            tp1_rr=tp1_rr_val,
+            tp2_rr=tp2_rr_val,
+            sl_atr_mult=0.8,
+            holding_mode=holding_mode,
+            initial_balance=initial_balance,
+            risk_pct=risk_pct,
+            fee_discount=fee_discount,
+            breakeven_rr=breakeven_rr,
+        )
+        if not res.get("success"):
+            return {
+                "success": False,
+                "error": res.get("error", "高勝率共振回測執行失敗。"),
+            }
+
+        exit_type_map = {
+            "SL": "SL",
+            "BE": "SL",
+            "TP1": "TP",
+            "TP2": "TP",
+            "TP1+TP2": "TP",
+            "TP1+BE": "TP",
+            "EOD": "EOD",
+            "TP1+EOD": "EOD",
+            "EOF": "EOF",
+            "TP1+EOF": "EOF",
+            "TIME": "EOF",
+            "TP1+TIME": "EOF",
+        }
+        adapted_trades = []
+        for t in res.get("trades", []):
+            reason = str(t.get("exit_reason") or "")
+            mapped_type = exit_type_map.get(reason)
+            if mapped_type is None:
+                if "SL" in reason or "BE" in reason:
+                    mapped_type = "SL"
+                elif "TP" in reason:
+                    mapped_type = "TP"
+                elif "EOD" in reason:
+                    mapped_type = "EOD"
+                else:
+                    mapped_type = "EOF"
+
+            adapted_trades.append({
+                "trade_no": int(t.get("trade_no", 0)),
+                "direction": str(t.get("direction", "LONG")),
+                "entry_time": str(t.get("entry_time", "")),
+                "entry_price": float(t.get("entry_price", 0.0)),
+                "exit_time": str(t.get("exit_time", "")),
+                "exit_price": float(t.get("exit_price", 0.0)),
+                "shares": int(t.get("shares", 0)),
+                "type": mapped_type,
+                "pnl": float(t.get("pnl", 0.0)),
+                "pnl_pct": float(t.get("pnl_pct", 0.0)),
+                "fee_tax": float(t.get("fee_tax", 0.0)),
+                "signal_grade": t.get("signal_grade"),
+                "signal_label": t.get("signal_label"),
+                "exit_reason": reason,
+            })
+
+        s = res.get("summary", {})
+        return {
+            "success": True,
+            "summary": {
+                "initial_balance": float(s.get("initial_balance", initial_balance)),
+                "final_balance": float(s.get("final_balance", initial_balance)),
+                "total_return_pct": float(s.get("total_return_pct", 0.0)),
+                "win_rate_pct": float(s.get("win_rate_pct", 0.0)),
+                "total_trades": int(s.get("total_trades", 0)),
+                "winning_trades": int(s.get("winning_trades", 0)),
+                "losing_trades": int(s.get("losing_trades", 0)),
+                "max_drawdown_pct": float(s.get("max_drawdown_pct", 0.0)),
+                "profit_factor": float(s.get("profit_factor", 0.0)),
+                "sharpe_ratio": float(s.get("sharpe_ratio", 0.0)),
+            },
+            "equity_curve": res.get("equity_curve", []),
+            "trades": adapted_trades,
+        }
+
     conn = get_db_connection()
     
     # 1. 載入 HTF 資料 (日K 或 60K)，往前多抓足夠的天期建立回顧窗口

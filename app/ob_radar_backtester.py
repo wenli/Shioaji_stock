@@ -125,7 +125,7 @@ def _precompute_ob_and_dr(df: pd.DataFrame, swing_window: int = 3) -> pd.DataFra
 
         dr_high[i] = last_sh
         dr_low[i] = last_sl
-        if not math.isnan(last_sh) and not math.isnan(last_sl) and last_sh > last_sl:
+        if math.isfinite(last_sh) and math.isfinite(last_sl) and last_sh > last_sl:
             dr_mid[i] = (last_sh + last_sl) / 2.0
 
         l_i = lows_l[i]
@@ -244,6 +244,94 @@ def _compute_5k_features(df_5k: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def _compute_15k_features(df_15k: pd.DataFrame) -> pd.DataFrame:
+    """
+    Computes strictly causal 15K features (OB/DR, EMA20, ATR14, Volume SMA20 ratio,
+    intra-session guard, and Galen Woods 15K PA signals).
+    """
+    df = _precompute_ob_and_dr(df_15k, swing_window=3)
+    n = len(df)
+    if n == 0:
+        for col in [
+            "atr", "vol_ma20", "vol_ratio",
+            "prev_low", "prev_close",
+        ]:
+            df[col] = np.nan
+        df["ts_bar"] = pd.NaT
+        for bcol in ["same_session", "pa_tbf", "pa_pin", "pa_engulf"]:
+            df[bcol] = False
+        return df
+
+    df["ts_bar"] = df["ts"]
+    opens = df["open"].to_numpy(dtype=float)
+    highs = df["high"].to_numpy(dtype=float)
+    lows = df["low"].to_numpy(dtype=float)
+    closes = df["close"].to_numpy(dtype=float)
+    volumes = df["volume"].fillna(0.0).to_numpy(dtype=float)
+
+    prev_closes = np.roll(closes, 1)
+    prev_closes[0] = closes[0]
+    tr = np.maximum(
+        highs - lows,
+        np.maximum(np.abs(highs - prev_closes), np.abs(lows - prev_closes)),
+    )
+    df["atr"] = pd.Series(tr).rolling(14, min_periods=1).mean().to_numpy(dtype=float)
+
+    vol_s = pd.Series(volumes, dtype=float)
+    vol_ma20 = vol_s.rolling(20, min_periods=20).mean().to_numpy(dtype=float)
+    vol_ratio = np.full(n, np.nan, dtype=float)
+    valid_vol = np.isfinite(vol_ma20) & (vol_ma20 > 0) & np.isfinite(volumes)
+    vol_ratio[valid_vol] = volumes[valid_vol] / vol_ma20[valid_vol]
+    df["vol_ma20"] = vol_ma20
+    df["vol_ratio"] = vol_ratio
+
+    dates_15k = df["ts"].dt.normalize()
+    same_sess = (dates_15k == dates_15k.shift(1)).fillna(False).to_numpy(dtype=bool)
+    df["prev_low"] = df["low"].shift(1)
+    df["prev_close"] = df["close"].shift(1)
+    df["same_session"] = same_sess
+
+    pa_tbf = np.zeros(n, dtype=bool)
+    pa_pin = np.zeros(n, dtype=bool)
+    pa_engulf = np.zeros(n, dtype=bool)
+
+    rng_all = highs - lows
+    valid_cur = (
+        np.isfinite(opens)
+        & np.isfinite(highs)
+        & np.isfinite(lows)
+        & np.isfinite(closes)
+        & (rng_all > 0)
+    )
+    lower_wick_all = np.minimum(opens, closes) - lows
+    pa_pin = valid_cur & (lower_wick_all >= 0.52 * rng_all) & (closes >= opens)
+
+    if n > 1:
+        o, h, l, c = opens[1:], highs[1:], lows[1:], closes[1:]
+        po, ph, pl, pc = opens[:-1], highs[:-1], lows[:-1], closes[:-1]
+        ss = same_sess[1:]
+        rng = h - l
+        prng = ph - pl
+        valid = (
+            ss
+            & valid_cur[1:]
+            & np.isfinite(po)
+            & np.isfinite(ph)
+            & np.isfinite(pl)
+            & np.isfinite(pc)
+            & (rng > 0)
+            & (prng > 0)
+        )
+        is_prev_bear = (pc < po) & (np.abs(pc - po) >= 0.35 * prng)
+        pa_tbf[1:] = valid & is_prev_bear & (c > o) & (c >= ph)
+        pa_engulf[1:] = valid & (l < pl) & (c > ph) & (c > o)
+
+    df["pa_tbf"] = pa_tbf
+    df["pa_pin"] = pa_pin
+    df["pa_engulf"] = pa_engulf
+    return df
+
+
 def _load_kbars_indexed(
     conn: sqlite3.Connection,
     table: str,
@@ -271,14 +359,25 @@ def _load_kbars_indexed(
 
 def _align_htf_to_5k(df_5k: pd.DataFrame, df_htf_feat: pd.DataFrame, prefix: str) -> pd.DataFrame:
     """Aligns closed HTF features (15k / 60k) onto 5k bars via backward merge_asof."""
-    cols = [
+    base_cols = [
         "ts", "ema_20", "dr_high", "dr_low", "dr_mid",
         "bull_top", "bull_bot", "bull_id",
         "bear_top", "bear_bot", "bear_id",
     ]
+    extra_cols = [
+        c for c in [
+            "ema_50", "ema20_slope",
+            "ts_bar", "atr", "vol_ma20", "vol_ratio",
+            "open", "high", "low", "close",
+            "prev_low", "prev_close", "same_session",
+            "pa_tbf", "pa_pin", "pa_engulf",
+        ]
+        if c in df_htf_feat.columns
+    ]
+    cols = base_cols + extra_cols
     sub = df_htf_feat[cols].rename(columns={c: f"{prefix}_{c}" for c in cols if c != "ts"})
     return pd.merge_asof(
-        df_5k,
+        df_5k.sort_values("ts"),
         sub.sort_values("ts"),
         on="ts",
         direction="backward",
@@ -448,6 +547,8 @@ def run_ob_radar_backtest(
         if need_15k:
             s_15k = (start_dt - pd.Timedelta(days=30)).strftime("%Y-%m-%d 00:00:00")
             df_15k = _load_kbars_indexed(conn, "stock15k", code, s_15k, end_ts_str)
+            if s_mode == "resonance" and (df_15k.empty or len(df_15k) < 20):
+                return _empty_result(f"資料庫中 {code} 缺乏足夠的 15分K 數據，無法執行高勝率共振回測。")
 
         if need_1d:
             s_1d = (start_dt - pd.Timedelta(days=140)).strftime("%Y-%m-%d 00:00:00")
@@ -487,25 +588,51 @@ def run_ob_radar_backtest(
     # 2. Align 60K / 15K / 1D causal features onto 5K timeline
     if not df_60k.empty:
         df_60k_feat = _precompute_ob_and_dr(df_60k, swing_window=2)
+        df_60k_feat["ema_50"] = df_60k_feat["close"].ewm(span=50, adjust=False).mean()
+        ema20_s = df_60k_feat["ema_20"]
+        ema20_prev3 = ema20_s.shift(3)
+        df_60k_feat["ema20_slope"] = (
+            ema20_s.notna()
+            & ema20_prev3.notna()
+            & np.isfinite(ema20_s)
+            & np.isfinite(ema20_prev3)
+            & (ema20_s > ema20_prev3)
+        ).to_numpy(dtype=bool)
         df_feat = _align_htf_to_5k(df_feat, df_60k_feat, "60k")
         df_feat["60k_bull_id"] = df_feat["60k_bull_id"].fillna(-1).astype(int)
         df_feat["60k_bear_id"] = df_feat["60k_bear_id"].fillna(-1).astype(int)
+        df_feat["60k_ema20_slope"] = df_feat["60k_ema20_slope"].astype("boolean").fillna(False).to_numpy(dtype=bool)
     else:
-        for c in ["60k_ema_20", "60k_dr_high", "60k_dr_low", "60k_dr_mid", "60k_bull_top", "60k_bull_bot", "60k_bear_top", "60k_bear_bot"]:
+        for c in [
+            "60k_ema_20", "60k_ema_50", "60k_dr_high", "60k_dr_low", "60k_dr_mid",
+            "60k_bull_top", "60k_bull_bot", "60k_bear_top", "60k_bear_bot",
+        ]:
             df_feat[c] = np.nan
         df_feat["60k_bull_id"] = -1
         df_feat["60k_bear_id"] = -1
+        df_feat["60k_ema20_slope"] = False
 
     if not df_15k.empty:
-        df_15k_feat = _precompute_ob_and_dr(df_15k, swing_window=3)
+        df_15k_feat = _compute_15k_features(df_15k)
         df_feat = _align_htf_to_5k(df_feat, df_15k_feat, "15k")
         df_feat["15k_bull_id"] = df_feat["15k_bull_id"].fillna(-1).astype(int)
         df_feat["15k_bear_id"] = df_feat["15k_bear_id"].fillna(-1).astype(int)
+        for bcol in ["15k_same_session", "15k_pa_tbf", "15k_pa_pin", "15k_pa_engulf"]:
+            df_feat[bcol] = df_feat[bcol].astype("boolean").fillna(False).to_numpy(dtype=bool)
     else:
-        for c in ["15k_bull_top", "15k_bull_bot", "15k_bear_top", "15k_bear_bot"]:
+        for c in [
+            "15k_ema_20", "15k_atr", "15k_vol_ma20", "15k_vol_ratio",
+            "15k_close", "15k_open", "15k_high", "15k_low",
+            "15k_prev_low", "15k_prev_close",
+            "15k_dr_high", "15k_dr_low", "15k_dr_mid",
+            "15k_bull_top", "15k_bull_bot", "15k_bear_top", "15k_bear_bot",
+        ]:
             df_feat[c] = np.nan
+        df_feat["15k_ts_bar"] = pd.NaT
         df_feat["15k_bull_id"] = -1
         df_feat["15k_bear_id"] = -1
+        for bcol in ["15k_same_session", "15k_pa_tbf", "15k_pa_pin", "15k_pa_engulf"]:
+            df_feat[bcol] = False
 
     if need_1d and not df_1d.empty:
         df_feat = _align_1d_to_5k(df_feat, df_1d)
@@ -539,12 +666,29 @@ def run_ob_radar_backtest(
     is_mom_arr = df_bt["is_momentum"].to_numpy(dtype=bool)
 
     ema20_60k = df_bt["60k_ema_20"].to_numpy(dtype=float)
+    ema50_60k = df_bt["60k_ema_50"].to_numpy(dtype=float)
+    ema20_slope_60k = df_bt["60k_ema20_slope"].to_numpy(dtype=bool)
+    dr_high_60k = df_bt["60k_dr_high"].to_numpy(dtype=float)
     dr_low_60k = df_bt["60k_dr_low"].to_numpy(dtype=float)
     dr_mid_60k = df_bt["60k_dr_mid"].to_numpy(dtype=float)
 
-    pa_tbf = df_bt["pa_tbf"].to_numpy(dtype=bool)
-    pa_pin = df_bt["pa_pin"].to_numpy(dtype=bool)
-    pa_rev = df_bt["pa_rev"].to_numpy(dtype=bool)
+    ts_5k_ns = df_bt["ts"].to_numpy()
+    ts_15k_ns = df_bt["15k_ts_bar"].to_numpy()
+    ema20_15k = df_bt["15k_ema_20"].to_numpy(dtype=float)
+    atr_15k = df_bt["15k_atr"].to_numpy(dtype=float)
+    vol_ratio_15k = df_bt["15k_vol_ratio"].to_numpy(dtype=float)
+    open_15k = df_bt["15k_open"].to_numpy(dtype=float)
+    high_15k = df_bt["15k_high"].to_numpy(dtype=float)
+    low_15k = df_bt["15k_low"].to_numpy(dtype=float)
+    close_15k = df_bt["15k_close"].to_numpy(dtype=float)
+    prev_low_15k = df_bt["15k_prev_low"].to_numpy(dtype=float)
+    prev_close_15k = df_bt["15k_prev_close"].to_numpy(dtype=float)
+    same_session_15k = df_bt["15k_same_session"].to_numpy(dtype=bool)
+    pa_tbf_15k = df_bt["15k_pa_tbf"].to_numpy(dtype=bool)
+    pa_pin_15k = df_bt["15k_pa_pin"].to_numpy(dtype=bool)
+    pa_engulf_15k = df_bt["15k_pa_engulf"].to_numpy(dtype=bool)
+
+    g_filter = (grade_filter or "S+").upper().strip()
 
     ob_arrays = {
         "1d": {
@@ -645,92 +789,154 @@ def run_ob_radar_backtest(
         signal = None  # dict with direction, entry_idx, entry_price, sl, tp1, tp2, trigger_tf, signal_grade, signal_label, pa_type, ob_key
 
         if s_mode == "resonance":
-            c_i = closes[i]
-            l_i = lows[i]
-            ema_val = ema20_60k[i]
-            is_htf_bullish = (not np.isnan(ema_val)) and (c_i >= ema_val)
+            is_15k_boundary = (mins_arr[i] % 15 == 0) and (
+                (hours_arr[i] > 9) or (hours_arr[i] == 9 and mins_arr[i] >= 30)
+            )
+            has_exact_15k = is_15k_boundary and (ts_15k_ns[i] == ts_5k_ns[i])
 
-            dr_m = dr_mid_60k[i]
-            dr_l = dr_low_60k[i]
-            is_in_discount = (not np.isnan(dr_m)) and (c_i <= dr_m)
+            if has_exact_15k:
+                c_i = closes[i]
+                o_15 = open_15k[i]
+                h_15 = high_15k[i]
+                l_15 = low_15k[i]
+                c_15 = close_15k[i]
+                pl_15 = prev_low_15k[i]
+                pc_15 = prev_close_15k[i]
+                same_sess = bool(same_session_15k[i])
+                ema20_15 = ema20_15k[i]
+                atr_15 = atr_15k[i]
+                vol_r_15 = vol_ratio_15k[i]
 
-            is_dr_sweep = False
-            if not np.isnan(dr_l):
-                if rolling_low_5[i] < dr_l and c_i >= dr_l:
-                    is_dr_sweep = True
+                ema_20_60 = ema20_60k[i]
+                ema_50_60 = ema50_60k[i]
+                slope_pos_60 = bool(ema20_slope_60k[i])
+                is_htf_bullish = np.isfinite(ema_20_60) and (c_i >= ema_20_60)
+                htf_golden = is_htf_bullish and np.isfinite(ema_50_60) and (ema_20_60 >= ema_50_60)
 
-            is_ob_touch = False
-            ob_bot_ref = np.nan
-            for tf_chk in ("60k", "15k", "5k"):
-                arrs = ob_arrays[tf_chk]
-                b_top = arrs["bull_top"][i]
-                b_bot = arrs["bull_bot"][i]
-                if not np.isnan(b_top) and not np.isnan(b_bot):
-                    if l_i <= b_top and c_i >= b_bot:
-                        is_ob_touch = True
-                        ob_bot_ref = b_bot
-                        break
+                dr_h = dr_high_60k[i]
+                dr_l = dr_low_60k[i]
+                dr_m = dr_mid_60k[i]
+                dr_valid = (
+                    np.isfinite(dr_h)
+                    and np.isfinite(dr_l)
+                    and np.isfinite(dr_m)
+                    and (dr_h > dr_l)
+                )
+                is_in_discount = dr_valid and (c_i <= dr_m)
+                is_dr_sweep = dr_valid and (rolling_low_5[i] < dr_l) and (c_i >= dr_l)
 
-            structure_solid = is_htf_bullish and (is_in_discount or is_dr_sweep or is_ob_touch)
-            if structure_solid:
-                # Match PA filter
-                pa_name = None
-                if pa_filter == "tbf_only":
-                    if pa_tbf[i]:
-                        pa_name = "TBF"
-                elif pa_filter == "pin_only":
-                    if pa_pin[i]:
-                        pa_name = "Pinbar"
-                elif pa_filter == "tbf_or_pin":
-                    if pa_tbf[i]:
-                        pa_name = "TBF"
-                    elif pa_pin[i]:
-                        pa_name = "Pinbar"
-                else:  # "all"
-                    if pa_tbf[i]:
-                        pa_name = "TBF"
-                    elif pa_pin[i]:
-                        pa_name = "Pinbar"
-                    elif pa_rev[i]:
-                        pa_name = "破低吞噬"
+                is_ob_touch = False
+                for tf_chk in ("60k", "15k"):
+                    arrs = ob_arrays[tf_chk]
+                    b_top = arrs["bull_top"][i]
+                    b_bot = arrs["bull_bot"][i]
+                    if np.isfinite(b_top) and np.isfinite(b_bot):
+                        if l_15 <= b_top and c_15 >= b_bot:
+                            is_ob_touch = True
+                            break
 
-                has_pa = pa_name is not None
-                grade = "S+" if has_pa else "A"
-                if grade == "S+" or (grade_filter == "S+_A" and grade == "A"):
-                    entry_idx = i + 1
-                    if entry_idx < n:
-                        ep = opens[entry_idx]
-                        # Skip limit-up locked bars
-                        is_limit_up = (
-                            opens[entry_idx] == highs[entry_idx] == lows[entry_idx] == closes[entry_idx]
-                            and c_i > 0
-                            and ((ep - c_i) / c_i) >= 0.095
-                        )
-                        if not is_limit_up and ep > 0:
-                            base_low = ob_bot_ref if not np.isnan(ob_bot_ref) else (dr_l if not np.isnan(dr_l) else l_i)
-                            atr_val = atrs[i] if atrs[i] > 0 else ep * 0.008
-                            raw_sl = min(float(base_low), ep) - float(atr_val) * float(sl_atr_mult)
-                            sl_p = round(min(raw_sl, ep * 0.985), 2)
-                            sl_p = max(0.1, sl_p)
-                            risk_u = ep - sl_p
-                            if risk_u > 0:
-                                tp1_p = round(ep + tp1_rr * risk_u, 2)
-                                tp2_p = round(ep + tp2_rr * risk_u, 2)
-                                sig_label = f"{grade} {pa_name}" if pa_name else "A 結構順勢"
-                                signal = {
-                                    "direction": "LONG",
-                                    "entry_idx": entry_idx,
-                                    "entry_price": round(ep, 2),
-                                    "sl": sl_p,
-                                    "tp1": tp1_p,
-                                    "tp2": tp2_p,
-                                    "trigger_tf": "60K+5K",
-                                    "signal_grade": grade,
-                                    "signal_label": sig_label,
-                                    "pa_type": pa_name or "結構順勢",
-                                    "ob_key": None,
-                                    "same_bar_entry": False,
-                                }
+                structure_solid = (
+                    is_htf_bullish
+                    and slope_pos_60
+                    and (is_in_discount or is_dr_sweep or is_ob_touch)
+                )
+
+                if structure_solid and np.isfinite(o_15) and np.isfinite(h_15) and np.isfinite(l_15) and np.isfinite(c_15):
+                    rng_15 = h_15 - l_15
+                    vol_ok = np.isfinite(vol_r_15) and (vol_r_15 >= 1.0)
+                    bar_quality_ok = (
+                        (rng_15 > 0)
+                        and (c_15 > o_15)
+                        and ((c_15 - l_15) >= 0.55 * rng_15)
+                    )
+
+                    pa_name = None
+                    if bar_quality_ok and vol_ok:
+                        if pa_filter == "tbf_only":
+                            if pa_tbf_15k[i]:
+                                pa_name = "TBF"
+                        elif pa_filter == "pin_only":
+                            if pa_pin_15k[i]:
+                                pa_name = "Pinbar"
+                        elif pa_filter == "tbf_or_pin":
+                            if pa_tbf_15k[i]:
+                                pa_name = "TBF"
+                            elif pa_pin_15k[i]:
+                                pa_name = "Pinbar"
+                        else:  # "all"
+                            if pa_tbf_15k[i]:
+                                pa_name = "TBF"
+                            elif pa_pin_15k[i]:
+                                pa_name = "Pinbar"
+                            elif pa_engulf_15k[i]:
+                                pa_name = "破低吞噬"
+
+                    has_pa_trigger = pa_name is not None
+                    has_a_trigger = (
+                        (not has_pa_trigger)
+                        and htf_golden
+                        and same_sess
+                        and vol_ok
+                        and np.isfinite(ema20_15)
+                        and np.isfinite(pc_15)
+                        and (l_15 <= ema20_15)
+                        and (c_15 > ema20_15)
+                        and (c_15 > o_15)
+                        and (c_15 > pc_15)
+                    )
+
+                    grade = None
+                    if has_pa_trigger:
+                        grade = "S+"
+                    elif has_a_trigger:
+                        grade = "A"
+
+                    grade_allowed = (
+                        (grade == "S+" and g_filter in ("S+", "S+_A"))
+                        or (grade == "A" and g_filter in ("A", "S+_A"))
+                    )
+
+                    if grade_allowed:
+                        entry_idx = i + 1
+                        if entry_idx < n:
+                            ep = opens[entry_idx]
+                            is_limit_up = (
+                                opens[entry_idx] == highs[entry_idx] == lows[entry_idx] == closes[entry_idx]
+                                and c_i > 0
+                                and ((ep - c_i) / c_i) >= 0.095
+                            )
+                            if not is_limit_up and np.isfinite(ep) and ep > 0:
+                                base_low = (
+                                    min(float(l_15), float(pl_15))
+                                    if (same_sess and np.isfinite(pl_15))
+                                    else float(l_15)
+                                )
+                                atr_val = (
+                                    float(atr_15)
+                                    if (np.isfinite(atr_15) and atr_15 > 0)
+                                    else (ep * 0.008)
+                                )
+                                raw_sl = min(base_low, ep) - atr_val * float(sl_atr_mult)
+                                sl_p = round(max(0.1, min(raw_sl, ep * 0.985)), 2)
+                                risk_u = ep - sl_p
+                                if risk_u > 0:
+                                    tp1_p = round(ep + tp1_rr * risk_u, 2)
+                                    tp2_p = round(ep + tp2_rr * risk_u, 2)
+                                    sig_label = f"{grade} {pa_name}" if pa_name else "A 回踩順勢"
+                                    signal = {
+                                        "direction": "LONG",
+                                        "entry_idx": entry_idx,
+                                        "entry_price": round(_safe_float(ep), 2),
+                                        "sl": sl_p,
+                                        "tp1": tp1_p,
+                                        "tp2": tp2_p,
+                                        "trigger_tf": "60K+15K",
+                                        "signal_grade": grade,
+                                        "signal_label": sig_label,
+                                        "pa_type": pa_name or "EMA20回踩",
+                                        "ob_key": None,
+                                        "same_bar_entry": False,
+                                    }
 
         elif s_mode == "left_poi":
             for tf in candidate_tfs:
@@ -922,6 +1128,21 @@ def run_ob_radar_backtest(
         exit_idx = entry_idx
         exit_reason = "EOF"
 
+        def _apply_be_stop(dir_str: str, entry_val: float, tp1_val: float, cur_sl: float) -> tuple[float, bool]:
+            if dir_str == "LONG":
+                be_lvl = round(entry_val * 1.006, 2)
+                fb_lvl = round(entry_val * 1.002, 2)
+                target_be = be_lvl if tp1_val > be_lvl else (fb_lvl if tp1_val > fb_lvl else None)
+                if target_be is not None and target_be > cur_sl:
+                    return target_be, True
+                return cur_sl, False
+            be_lvl = round(entry_val * 0.994, 2)
+            fb_lvl = round(entry_val * 0.998, 2)
+            target_be = be_lvl if tp1_val < be_lvl else (fb_lvl if tp1_val < fb_lvl else None)
+            if target_be is not None and target_be < cur_sl:
+                return target_be, True
+            return cur_sl, False
+
         # If entry happened intrabar via limit order (left_poi), check SL conservatively on entry bar itself,
         # otherwise start forward exit check from entry_idx.
         k = entry_idx
@@ -976,6 +1197,20 @@ def run_ob_radar_backtest(
                         if hit_tp1:
                             tp1_hit = True
                             lots = remaining_shares // 1000
+                            if lots == 1:
+                                if sig_dir == "LONG":
+                                    c1 = tp1_p * remaining_shares * (fee_rate + tax_rate)
+                                    balance += (tp1_p * remaining_shares) - c1
+                                else:
+                                    c1 = (ep * remaining_shares * tax_rate) + (tp1_p * remaining_shares * fee_rate)
+                                    balance -= (tp1_p * remaining_shares) + c1
+                                weighted_exit_sum += tp1_p * remaining_shares
+                                total_exit_costs += c1
+                                remaining_shares = 0
+                                exit_idx = k
+                                exit_reason = "TP1"
+                                break
+
                             if lots >= 2:
                                 half_shares = (lots // 2) * 1000
                                 if sig_dir == "LONG":
@@ -989,15 +1224,11 @@ def run_ob_radar_backtest(
                                 remaining_shares -= half_shares
                                 partial_split = True
 
-                            # Move SL to Breakeven after TP1
-                            be_lvl = round(ep * 1.002, 2) if sig_dir == "LONG" else round(ep * 0.998, 2)
-                            if sig_dir == "LONG":
-                                if be_lvl > current_sl:
-                                    current_sl = be_lvl
-                            else:
-                                if be_lvl < current_sl:
-                                    current_sl = be_lvl
-                            be_active = True
+                            # Move SL to fee-safe Breakeven after TP1 (guarded for tight custom tp1_rr)
+                            new_sl, moved_be = _apply_be_stop(sig_dir, ep, tp1_p, current_sl)
+                            current_sl = new_sl
+                            if moved_be:
+                                be_active = True
 
                             # Check if TP2 also hit on same bar (after TP1 split)
                             hit_tp2_same = (k_high >= tp2_p) if sig_dir == "LONG" else (k_low <= tp2_p)
@@ -1036,9 +1267,10 @@ def run_ob_radar_backtest(
                     if breakeven_rr > 0 and not be_active:
                         hit_be = (k_high >= ep + breakeven_rr * risk_u) if sig_dir == "LONG" else (k_low <= ep - breakeven_rr * risk_u)
                         if hit_be:
-                            be_lvl = round(ep * 1.002, 2) if sig_dir == "LONG" else round(ep * 0.998, 2)
-                            current_sl = max(current_sl, be_lvl) if sig_dir == "LONG" else min(current_sl, be_lvl)
-                            be_active = True
+                            new_sl, moved_be = _apply_be_stop(sig_dir, ep, tp1_p, current_sl)
+                            current_sl = new_sl
+                            if moved_be:
+                                be_active = True
 
                     hit_tp1 = (k_high >= tp1_p) if sig_dir == "LONG" else (k_low <= tp1_p)
                     if hit_tp1:
@@ -1064,9 +1296,10 @@ def run_ob_radar_backtest(
                     if breakeven_rr > 0 and not be_active:
                         hit_be = (k_high >= ep + breakeven_rr * risk_u) if sig_dir == "LONG" else (k_low <= ep - breakeven_rr * risk_u)
                         if hit_be:
-                            be_lvl = round(ep * 1.002, 2) if sig_dir == "LONG" else round(ep * 0.998, 2)
-                            current_sl = max(current_sl, be_lvl) if sig_dir == "LONG" else min(current_sl, be_lvl)
-                            be_active = True
+                            new_sl, moved_be = _apply_be_stop(sig_dir, ep, tp1_p, current_sl)
+                            current_sl = new_sl
+                            if moved_be:
+                                be_active = True
 
                     hit_tp2 = (k_high >= tp2_p) if sig_dir == "LONG" else (k_low <= tp2_p)
                     if hit_tp2:
@@ -1242,8 +1475,8 @@ def run_ob_radar_backtest(
             "pa_filter": pa_filter,
             "use_momentum_filter": bool(use_momentum_filter),
             "exit_mode": e_mode,
-            "tp1_rr": round(tp1_rr, 2),
-            "tp2_rr": round(tp2_rr, 2),
+            "tp1_rr": round(_safe_float(tp1_rr), 2),
+            "tp2_rr": round(_safe_float(tp2_rr), 2),
             "direction": eff_dir,
             "holding_mode": h_mode,
             "max_hold_days": int(max_hold_days),
